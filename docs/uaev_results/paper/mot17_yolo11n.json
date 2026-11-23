@@ -1,0 +1,180 @@
+{
+  "setup": {
+    "format": "mot",
+    "sequences": [
+      "MOT17-02",
+      "MOT17-04",
+      "MOT17-05",
+      "MOT17-09",
+      "MOT17-10",
+      "MOT17-11",
+      "MOT17-13"
+    ],
+    "frames": 2018,
+    "gt_boxes": 30921,
+    "video_context": false,
+    "corruption": "clean",
+    "severity": 0,
+    "gate": "physics_full",
+    "gate_threshold": 0.6334253831363227,
+    "tags": {
+      "dataset": "mot17"
+    },
+    "detector": "yolo11n.pt",
+    "stride": 0,
+    "width": 0
+  },
+  "stock_yolo_conf_0.25": {
+    "tp": 15008,
+    "fp": 2139,
+    "recall": 0.4853659325377575,
+    "precision": 0.8752551466728874,
+    "fp_per_frame": 1.0599603567889
+  },
+  "gate_deployed_threshold": {
+    "tp": 11879,
+    "fp": 1030,
+    "recall": 0.38417256880437245,
+    "precision": 0.9202107057091952,
+    "fp_per_frame": 0.5104063429137761
+  },
+  "yolo_conf_matched_to_gate_recall": {
+    "threshold": 0.4489913582801819,
+    "tp": 11879,
+    "fp": 858,
+    "recall": 0.38417256880437245,
+    "precision": 0.9326371987124127,
+    "fp_per_frame": 0.4251734390485629
+  },
+  "ranking": {
+    "yolo_conf": {
+      "auroc": 0.8285924174136358,
+      "ap_true_det": 0.9210324425489962
+    },
+    "gate_trust": {
+      "auroc": 0.8067363608794549,
+      "ap_true_det": 0.9157189349185433
+    }
+  },
+  "implausible_classes": {
+    "stock_yolo_alerts": 1,
+    "gate_kept": 0,
+    "by_class": {
+      "elephant": 1
+    }
+  },
+  "per_sequence": [
+    {
+      "sequence": "MOT17-02",
+      "frames": 200,
+      "gt": 3126,
+      "brightness": 72.0,
+      "yolo_tp": 1409,
+      "yolo_fp": 190,
+      "yolo_recall": 0.4507357645553423,
+      "yolo_precision": 0.8811757348342715,
+      "yolo_fp_per_frame": 0.95,
+      "gate_tp": 1158,
+      "gate_fp": 41,
+      "gate_recall": 0.3704414587332054,
+      "gate_precision": 0.9658048373644704,
+      "gate_fp_per_frame": 0.205
+    },
+    {
+      "sequence": "MOT17-04",
+      "frames": 350,
+      "gt": 13269,
+      "brightness": 133.6,
+      "yolo_tp": 5177,
+      "yolo_fp": 330,
+      "yolo_recall": 0.3901575099856809,
+      "yolo_precision": 0.9400762665698202,
+      "yolo_fp_per_frame": 0.9428571428571428,
+      "gate_tp": 3614,
+      "gate_fp": 263,
+      "gate_recall": 0.2723641570578039,
+      "gate_precision": 0.9321640443641991,
+      "gate_fp_per_frame": 0.7514285714285714
+    },
+    {
+      "sequence": "MOT17-05",
+      "frames": 400,
+      "gt": 2227,
+      "brightness": 157.4,
+      "yolo_tp": 1878,
+      "yolo_fp": 636,
+      "yolo_recall": 0.8432869330938483,
+      "yolo_precision": 0.747016706443914,
+      "yolo_fp_per_frame": 1.59,
+      "gate_tp": 1740,
+      "gate_fp": 303,
+      "gate_recall": 0.7813201616524472,
+      "gate_precision": 0.8516886930983847,
+      "gate_fp_per_frame": 0.7575
+    },
+    {
+      "sequence": "MOT17-09",
+      "frames": 175,
+      "gt": 1247,
+      "brightness": 114.1,
+      "yolo_tp": 1125,
+      "yolo_fp": 196,
+      "yolo_recall": 0.9021651964715317,
+      "yolo_precision": 0.8516275548826646,
+      "yolo_fp_per_frame": 1.12,
+      "gate_tp": 1043,
+      "gate_fp": 112,
+      "gate_recall": 0.8364073777064955,
+      "gate_precision": 0.9030303030303031,
+      "gate_fp_per_frame": 0.64
+    },
+    {
+      "sequence": "MOT17-10",
+      "frames": 218,
+      "gt": 3520,
+      "brightness": 121.0,
+      "yolo_tp": 1799,
+      "yolo_fp": 303,
+      "yolo_recall": 0.5110795454545455,
+      "yolo_precision": 0.8558515699333967,
+      "yolo_fp_per_frame": 1.389908256880734,
+      "gate_tp": 1445,
+      "gate_fp": 107,
+      "gate_recall": 0.41051136363636365,
+      "gate_precision": 0.9310567010309279,
+      "gate_fp_per_frame": 0.4908256880733945
+    },
+    {
+      "sequence": "MOT17-11",
+      "frames": 300,
+      "gt": 2513,
+      "brightness": 119.1,
+      "yolo_tp": 1873,
+      "yolo_fp": 281,
+      "yolo_recall": 0.745324313569439,
+      "yolo_precision": 0.8695450324976788,
+      "yolo_fp_per_frame": 0.9366666666666666,
+      "gate_tp": 1771,
+      "gate_fp": 154,
+      "gate_recall": 0.7047353760445683,
+      "gate_precision": 0.92,
+      "gate_fp_per_frame": 0.5133333333333333
+    },
+    {
+      "sequence": "MOT17-13",
+      "frames": 375,
+      "gt": 5019,
+      "brightness": 118.3,
+      "yolo_tp": 1747,
+      "yolo_fp": 203,
+      "yolo_recall": 0.34807730623630206,
+      "yolo_precision": 0.8958974358974359,
+      "yolo_fp_per_frame": 0.5413333333333333,
+      "gate_tp": 1108,
+      "gate_fp": 50,
+      "gate_recall": 0.22076110779039648,
+      "gate_precision": 0.9568221070811744,
+      "gate_fp_per_frame": 0.13333333333333333
+    }
+  ]
+}

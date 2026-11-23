@@ -1,0 +1,15 @@
+# Balanced Profile Configuration
+calibration:
+  mode: "balanced"
+  alpha: 0.5
+  tau_min: 0.20
+  tau_max: 0.40
+  trust_cutoff: 0.60
+
+temporal:
+  persistence_threshold: 0.50
+
+trust_aggregation:
+  w1_similarity: 0.40
+  w2_pass_ratio: 0.60
+  w3_temporal_persistence: 0.00

@@ -1,0 +1,15 @@
+# Safe Mode Configuration (High Assurance / CCTV Profile)
+calibration:
+  mode: "safe"
+  alpha: 0.2
+  tau_min: 0.25
+  tau_max: 0.45
+  trust_cutoff: 0.72
+
+temporal:
+  persistence_threshold: 0.75
+
+trust_aggregation:
+  w1_similarity: 0.35
+  w2_pass_ratio: 0.35
+  w3_temporal_persistence: 0.30

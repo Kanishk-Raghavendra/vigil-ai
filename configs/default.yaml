@@ -1,0 +1,30 @@
+# VIGIL-Spatial Default Configuration
+system:
+  target_fps: 24
+  window_size: 24
+  device: "auto"
+  half_precision: true
+
+models:
+  detector: "yolo11n.pt"
+  pose: "yolo11n-pose.pt"
+  confidence_threshold: 0.25
+
+verification:
+  mode: "balanced"  # balanced or safe
+  adaptive_clamp_min: 0.20
+  adaptive_clamp_max: 0.85
+  alpha_safety: 0.5  # 0.5 for balanced, 0.2 for safe mode
+
+kinematics:
+  aiming_angle_min_deg: 120.0
+  aiming_angle_max_deg: 180.0
+  wrist_object_proximity_pixels: 50.0
+
+temporal:
+  persistence_threshold: 0.65
+  max_allowable_velocity_pixels_per_frame: 60.0
+
+server:
+  host: "0.0.0.0"
+  port: 8000

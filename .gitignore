@@ -218,3 +218,8 @@ data/pope/images_adversarial/
 
 # OS-specific files
 .DS_Store
+weights/
+
+# UI build output and deps
+ui/dist/
+ui/node_modules/

@@ -1,0 +1,1020 @@
+{
+  "E2": {
+    "native 640 px": {
+      "yolo": {
+        "tp": 4019,
+        "fp": 1247,
+        "recall": 0.34076649143632354,
+        "precision": 0.7631978731484999,
+        "fp_per_frame": 0.5673339399454049
+      },
+      "gate": {
+        "tp": 3815,
+        "fp": 1393,
+        "recall": 0.3234695607936239,
+        "precision": 0.7325268817204301,
+        "fp_per_frame": 0.6337579617834395
+      },
+      "fp_change": 0.11708099438652764,
+      "fp_change_matched": 0.45302713987473897,
+      "auroc_gate": 0.8244829528033818,
+      "auroc_conf": 0.8535976023259082
+    },
+    "upscaled 1280 px": {
+      "yolo": {
+        "tp": 4019,
+        "fp": 1247,
+        "recall": 0.34076649143632354,
+        "precision": 0.7631978731484999,
+        "fp_per_frame": 0.5673339399454049
+      },
+      "gate": {
+        "tp": 3721,
+        "fp": 1250,
+        "recall": 0.3154994064778701,
+        "precision": 0.7485415409374372,
+        "fp_per_frame": 0.5686988171064604
+      },
+      "fp_change": 0.002405773857257376,
+      "fp_change_matched": 0.4306987399770905,
+      "auroc_gate": 0.8246003799939292,
+      "auroc_conf": 0.8535976023259082
+    }
+  },
+  "E3": {
+    "yolo": {
+      "tp": 4019,
+      "fp": 1247,
+      "recall": 0.34076649143632354,
+      "precision": 0.7631978731484999,
+      "fp_per_frame": 0.5673339399454049
+    },
+    "auroc_conf": 0.8535976023259082,
+    "gates": {
+      "physics_lr:full": {
+        "auroc": 0.8244829528033818,
+        "deployed": {
+          "tp": 3815,
+          "fp": 1393,
+          "recall": 0.3234695607936239,
+          "precision": 0.7325268817204301,
+          "fp_per_frame": 0.6337579617834395
+        },
+        "fp_change_deployed": 0.11708099438652764,
+        "recall_change_deployed": -0.05075889524757393,
+        "fp_change_at_yolo_recall": 0.38572574178027264
+      },
+      "physics_lr:full_no_class": {
+        "auroc": 0.7812135409057063,
+        "deployed": {
+          "tp": 4329,
+          "fp": 2787,
+          "recall": 0.3670510429031711,
+          "precision": 0.6083473861720068,
+          "fp_per_frame": 1.2679708826205642
+        },
+        "fp_change_deployed": 1.234963913392141,
+        "recall_change_deployed": 0.07713361532719576,
+        "fp_change_at_yolo_recall": 0.7682437850842021
+      },
+      "physics_lr:track": {
+        "auroc": 0.8265135970502229,
+        "deployed": {
+          "tp": 3614,
+          "fp": 981,
+          "recall": 0.3064269967780227,
+          "precision": 0.7865070729053318,
+          "fp_per_frame": 0.4463148316651501
+        },
+        "fp_change_deployed": -0.21331194867682435,
+        "recall_change_deployed": -0.10077133615327194,
+        "fp_change_at_yolo_recall": 0.42101042502004815
+      },
+      "physics_lr:invariant": {
+        "auroc": 0.8348972935157524,
+        "deployed": {
+          "tp": 3770,
+          "fp": 1304,
+          "recall": 0.319654061387146,
+          "precision": 0.7430035474970438,
+          "fp_per_frame": 0.5932666060054596
+        },
+        "fp_change_deployed": 0.045709703287891035,
+        "recall_change_deployed": -0.061955710375715234,
+        "fp_change_at_yolo_recall": 0.3311948676824379
+      },
+      "physics_lr:invariant_class": {
+        "auroc": 0.8360932743279886,
+        "deployed": {
+          "tp": 3753,
+          "fp": 1165,
+          "recall": 0.3182126505002544,
+          "precision": 0.7631150874339162,
+          "fp_per_frame": 0.5300272975432211
+        },
+        "fp_change_deployed": -0.06575781876503606,
+        "recall_change_deployed": -0.06618561831301306,
+        "fp_change_at_yolo_recall": 0.30232558139534893
+      },
+      "lr:full": {
+        "auroc": 0.7982202678335415,
+        "deployed": {
+          "tp": 3925,
+          "fp": 1857,
+          "recall": 0.3327963371205698,
+          "precision": 0.6788308543756486,
+          "fp_per_frame": 0.8448589626933576
+        },
+        "fp_change_deployed": 0.4891740176423416,
+        "recall_change_deployed": -0.023388902712117465,
+        "fp_change_at_yolo_recall": 0.5886126704089816
+      },
+      "lr:full_no_class": {
+        "auroc": 0.7435343065049533,
+        "deployed": {
+          "tp": 4353,
+          "fp": 3005,
+          "recall": 0.3690859759199593,
+          "precision": 0.5916009785267736,
+          "fp_per_frame": 1.367151956323931
+        },
+        "fp_change_deployed": 1.4097834803528468,
+        "recall_change_deployed": 0.08310525006220448,
+        "fp_change_at_yolo_recall": 0.9927826784282276
+      },
+      "lr:track": {
+        "auroc": 0.8265281462293581,
+        "deployed": {
+          "tp": 3614,
+          "fp": 981,
+          "recall": 0.3064269967780227,
+          "precision": 0.7865070729053318,
+          "fp_per_frame": 0.4463148316651501
+        },
+        "fp_change_deployed": -0.21331194867682435,
+        "recall_change_deployed": -0.10077133615327194,
+        "fp_change_at_yolo_recall": 0.41940657578187657
+      },
+      "lr:invariant": {
+        "auroc": 0.8070403248111898,
+        "deployed": {
+          "tp": 3954,
+          "fp": 1915,
+          "recall": 0.3352552145158555,
+          "precision": 0.6737093201567559,
+          "fp_per_frame": 0.8712465878070974
+        },
+        "fp_change_deployed": 0.5356856455493184,
+        "recall_change_deployed": -0.016173177407315276,
+        "fp_change_at_yolo_recall": 0.6439454691259021
+      },
+      "lr:invariant_class": {
+        "auroc": 0.8135793385116159,
+        "deployed": {
+          "tp": 3910,
+          "fp": 1784,
+          "recall": 0.33152450398507716,
+          "precision": 0.6866877414822621,
+          "fp_per_frame": 0.8116469517743403
+        },
+        "fp_change_deployed": 0.4306335204490779,
+        "recall_change_deployed": -0.027121174421497862,
+        "fp_change_at_yolo_recall": 0.5749799518845229
+      },
+      "physics_gbm:full": {
+        "auroc": 0.7677452509182063,
+        "deployed": {
+          "tp": 1528,
+          "fp": 141,
+          "recall": 0.12955740206884855,
+          "precision": 0.9155182744158179,
+          "fp_per_frame": 0.06414922656960874
+        },
+        "fp_change_deployed": -0.8869286287089013,
+        "recall_change_deployed": -0.6198059218711123,
+        "fp_change_at_yolo_recall": 1.0673616680032079
+      },
+      "physics_gbm:full_no_class": {
+        "auroc": 0.7595841186061334,
+        "deployed": {
+          "tp": 1402,
+          "fp": 158,
+          "recall": 0.11887400373071053,
+          "precision": 0.8987179487179487,
+          "fp_per_frame": 0.0718835304822566
+        },
+        "fp_change_deployed": -0.8732959101844426,
+        "recall_change_deployed": -0.651157004229908,
+        "fp_change_at_yolo_recall": 1.04971932638332
+      },
+      "physics_gbm:track": {
+        "auroc": 0.8112265448088682,
+        "deployed": {
+          "tp": 3486,
+          "fp": 970,
+          "recall": 0.29557402068848565,
+          "precision": 0.7823159784560144,
+          "fp_per_frame": 0.44131028207461326
+        },
+        "fp_change_deployed": -0.22213311948676828,
+        "recall_change_deployed": -0.13262005473998506,
+        "fp_change_at_yolo_recall": 0.7955092221331195
+      },
+      "physics_gbm:invariant": {
+        "auroc": 0.8130912901262531,
+        "deployed": {
+          "tp": 1967,
+          "fp": 201,
+          "recall": 0.16677971850093268,
+          "precision": 0.9072878228782287,
+          "fp_per_frame": 0.09144676979071883
+        },
+        "fp_change_deployed": -0.838813151563753,
+        "recall_change_deployed": -0.5105747698432446,
+        "fp_change_at_yolo_recall": 0.4506816359262229
+      },
+      "physics_gbm:invariant_class": {
+        "auroc": 0.8278456509746878,
+        "deployed": {
+          "tp": 2251,
+          "fp": 227,
+          "recall": 0.19085975919959303,
+          "precision": 0.9083938660209847,
+          "fp_per_frame": 0.10327570518653321
+        },
+        "fp_change_deployed": -0.8179631114675221,
+        "recall_change_deployed": -0.43991042547897485,
+        "fp_change_at_yolo_recall": 0.293504410585405
+      }
+    }
+  },
+  "E4": {
+    "n_test_frames": 2198,
+    "n_gt": 11794,
+    "methods": {
+      "conf": {
+        "tp": 4020,
+        "fp": 1248,
+        "recall": 0.34085128031202305,
+        "precision": 0.7630979498861048,
+        "fp_per_frame": 0.5677888989990901,
+        "auroc": 0.8535976023259082
+      },
+      "yolo": {
+        "tp": 4019,
+        "fp": 1247,
+        "recall": 0.34076649143632354,
+        "precision": 0.7631978731484999,
+        "fp_per_frame": 0.5673339399454049,
+        "auroc": 0.8535976023259082
+      },
+      "physics_lr:full": {
+        "tp": 4042,
+        "fp": 1223,
+        "recall": 0.3427166355774122,
+        "precision": 0.7677113010446344,
+        "fp_per_frame": 0.5564149226569609,
+        "auroc": 0.8658608565515259,
+        "fp_change_vs_tuned_conf": -0.020032051282051322,
+        "fp_change_ci95": [
+          -0.1757734813354268,
+          0.1380157283407488
+        ],
+        "recall_change_vs_tuned_conf": 0.005472636815920362
+      },
+      "physics_lr:full_no_class": {
+        "tp": 4053,
+        "fp": 1243,
+        "recall": 0.34364931321010683,
+        "precision": 0.7652945619335347,
+        "fp_per_frame": 0.5655141037306642,
+        "auroc": 0.8631747334973255,
+        "fp_change_vs_tuned_conf": -0.004006410256410242,
+        "fp_change_ci95": [
+          -0.16481447150897782,
+          0.15734248677939133
+        ],
+        "recall_change_vs_tuned_conf": 0.008208955223880654
+      },
+      "physics_lr:track": {
+        "tp": 4021,
+        "fp": 1083,
+        "recall": 0.34093606918772257,
+        "precision": 0.7878134796238244,
+        "fp_per_frame": 0.4927206551410373,
+        "auroc": 0.8620863400360635,
+        "fp_change_vs_tuned_conf": -0.13221153846153844,
+        "fp_change_ci95": [
+          -0.17930096555425726,
+          -0.09916752986065996
+        ],
+        "recall_change_vs_tuned_conf": 0.00024875621890552146
+      },
+      "physics_lr:invariant": {
+        "tp": 3988,
+        "fp": 930,
+        "recall": 0.3381380362896388,
+        "precision": 0.8108987393249288,
+        "fp_per_frame": 0.42311191992720654,
+        "auroc": 0.8765682866488462,
+        "fp_change_vs_tuned_conf": -0.2548076923076923,
+        "fp_change_ci95": [
+          -0.4208697867256948,
+          -0.13384392993778263
+        ],
+        "recall_change_vs_tuned_conf": -0.007960199004975133
+      },
+      "physics_lr:invariant_class": {
+        "tp": 3977,
+        "fp": 934,
+        "recall": 0.33720535865694423,
+        "precision": 0.8098147016900835,
+        "fp_per_frame": 0.4249317561419472,
+        "auroc": 0.8780630999430591,
+        "fp_change_vs_tuned_conf": -0.2516025641025641,
+        "fp_change_ci95": [
+          -0.4099804226524237,
+          -0.1428521721841138
+        ],
+        "recall_change_vs_tuned_conf": -0.010696517412935314
+      },
+      "lr:full": {
+        "tp": 4016,
+        "fp": 1054,
+        "recall": 0.34051212480922505,
+        "precision": 0.7921104536489152,
+        "fp_per_frame": 0.47952684258416745,
+        "auroc": 0.8741720368452601,
+        "fp_change_vs_tuned_conf": -0.15544871794871795,
+        "fp_change_ci95": [
+          -0.2652806488437746,
+          -0.06330526859416387
+        ],
+        "recall_change_vs_tuned_conf": -0.0009950248756218638
+      },
+      "lr:full_no_class": {
+        "tp": 4014,
+        "fp": 1034,
+        "recall": 0.340342547057826,
+        "precision": 0.7951664025356577,
+        "fp_per_frame": 0.47042766151046406,
+        "auroc": 0.8722292236956201,
+        "fp_change_vs_tuned_conf": -0.17147435897435892,
+        "fp_change_ci95": [
+          -0.3037718941505289,
+          -0.06728793440478746
+        ],
+        "recall_change_vs_tuned_conf": -0.0014925373134327957
+      },
+      "lr:track": {
+        "tp": 4007,
+        "fp": 970,
+        "recall": 0.33974902492792947,
+        "precision": 0.8051034759895519,
+        "fp_per_frame": 0.44131028207461326,
+        "auroc": 0.8720708673669264,
+        "fp_change_vs_tuned_conf": -0.22275641025641024,
+        "fp_change_ci95": [
+          -0.26574543675823187,
+          -0.18128049525918952
+        ],
+        "recall_change_vs_tuned_conf": -0.003233830845771113
+      },
+      "lr:invariant": {
+        "tp": 3986,
+        "fp": 891,
+        "recall": 0.33796845853823976,
+        "precision": 0.8173057207299569,
+        "fp_per_frame": 0.40536851683348496,
+        "auroc": 0.8806078279484524,
+        "fp_change_vs_tuned_conf": -0.2860576923076923,
+        "fp_change_ci95": [
+          -0.42175134565027633,
+          -0.18317097347552647
+        ],
+        "recall_change_vs_tuned_conf": -0.008457711442786064
+      },
+      "lr:invariant_class": {
+        "tp": 3988,
+        "fp": 904,
+        "recall": 0.3381380362896388,
+        "precision": 0.8152085036794767,
+        "fp_per_frame": 0.41128298453139217,
+        "auroc": 0.8827935358150252,
+        "fp_change_vs_tuned_conf": -0.27564102564102566,
+        "fp_change_ci95": [
+          -0.39779806982385824,
+          -0.1791737909425709
+        ],
+        "recall_change_vs_tuned_conf": -0.007960199004975133
+      },
+      "physics_gbm:full": {
+        "tp": 3386,
+        "fp": 911,
+        "recall": 0.28709513311853485,
+        "precision": 0.7879916220619037,
+        "fp_per_frame": 0.41446769790718835,
+        "auroc": 0.8288034655532103,
+        "fp_change_vs_tuned_conf": -0.2700320512820513,
+        "fp_change_ci95": [
+          -0.6122602529383847,
+          0.11350084239716697
+        ],
+        "recall_change_vs_tuned_conf": -0.15771144278606963
+      },
+      "physics_gbm:full_no_class": {
+        "tp": 3405,
+        "fp": 946,
+        "recall": 0.28870612175682553,
+        "precision": 0.7825787175361986,
+        "fp_per_frame": 0.43039126478616924,
+        "auroc": 0.8251476588532979,
+        "fp_change_vs_tuned_conf": -0.24198717948717952,
+        "fp_change_ci95": [
+          -0.5720963942925014,
+          0.13674515565817216
+        ],
+        "recall_change_vs_tuned_conf": -0.15298507462686572
+      },
+      "physics_gbm:track": {
+        "tp": 4013,
+        "fp": 1046,
+        "recall": 0.3402577581821265,
+        "precision": 0.7932397707056731,
+        "fp_per_frame": 0.47588717015468607,
+        "auroc": 0.8636151524646769,
+        "fp_change_vs_tuned_conf": -0.16185897435897434,
+        "fp_change_ci95": [
+          -0.2115415766738661,
+          -0.1276717265136267
+        ],
+        "recall_change_vs_tuned_conf": -0.0017412935323383172
+      },
+      "physics_gbm:invariant": {
+        "tp": 3468,
+        "fp": 731,
+        "recall": 0.29404782092589454,
+        "precision": 0.8259109311740891,
+        "fp_per_frame": 0.3325750682438581,
+        "auroc": 0.8613590725158654,
+        "fp_change_vs_tuned_conf": -0.4142628205128205,
+        "fp_change_ci95": [
+          -0.5471512214661757,
+          -0.3105212418172488
+        ],
+        "recall_change_vs_tuned_conf": -0.13731343283582087
+      },
+      "physics_gbm:invariant_class": {
+        "tp": 3521,
+        "fp": 732,
+        "recall": 0.29854163133796846,
+        "precision": 0.827886197977898,
+        "fp_per_frame": 0.3330300272975432,
+        "auroc": 0.8652757115390919,
+        "fp_change_vs_tuned_conf": -0.41346153846153844,
+        "fp_change_ci95": [
+          -0.541098738387895,
+          -0.3161449355136595
+        ],
+        "recall_change_vs_tuned_conf": -0.1241293532338309
+      }
+    },
+    "best_gate": "lr:invariant_class",
+    "per_site": [
+      {
+        "site": "Egensevej",
+        "frames": 499,
+        "fp_conf": 120,
+        "fp_best": 66,
+        "tp_conf": 153,
+        "tp_best": 169
+      },
+      {
+        "site": "Hadsundvej",
+        "frames": 200,
+        "fp_conf": 215,
+        "fp_best": 143,
+        "tp_conf": 1139,
+        "tp_best": 1162
+      },
+      {
+        "site": "Hasserisvej",
+        "frames": 300,
+        "fp_conf": 299,
+        "fp_best": 272,
+        "tp_conf": 934,
+        "tp_best": 946
+      },
+      {
+        "site": "Hjorringvej",
+        "frames": 400,
+        "fp_conf": 351,
+        "fp_best": 299,
+        "tp_conf": 1082,
+        "tp_best": 1048
+      },
+      {
+        "site": "Hobrovej",
+        "frames": 100,
+        "fp_conf": 9,
+        "fp_best": 6,
+        "tp_conf": 0,
+        "tp_best": 0
+      },
+      {
+        "site": "Ostre",
+        "frames": 400,
+        "fp_conf": 226,
+        "fp_best": 106,
+        "tp_conf": 530,
+        "tp_best": 497
+      },
+      {
+        "site": "Ringvej",
+        "frames": 299,
+        "fp_conf": 28,
+        "fp_best": 12,
+        "tp_conf": 182,
+        "tp_best": 166
+      }
+    ]
+  },
+  "E5": {
+    "n_test_frames": 2198,
+    "n_gt": 11794,
+    "methods": {
+      "conf": {
+        "tp": 4019,
+        "fp": 1247,
+        "recall": 0.34076649143632354,
+        "precision": 0.7631978731484999,
+        "fp_per_frame": 0.5673339399454049,
+        "auroc": 0.8535976023259082
+      },
+      "yolo": {
+        "tp": 4019,
+        "fp": 1247,
+        "recall": 0.34076649143632354,
+        "precision": 0.7631978731484999,
+        "fp_per_frame": 0.5673339399454049,
+        "auroc": 0.8535976023259082
+      },
+      "physics_lr:full": {
+        "tp": 3625,
+        "fp": 918,
+        "recall": 0.3073596744107173,
+        "precision": 0.7979308826766454,
+        "fp_per_frame": 0.4176524112829845,
+        "auroc": 0.8348445718850437,
+        "fp_change_vs_tuned_conf": -0.26383319967923013,
+        "fp_change_ci95": [
+          -0.3569644743788675,
+          -0.16705281407161376
+        ],
+        "recall_change_vs_tuned_conf": -0.0980343368997263
+      },
+      "physics_lr:full_no_class": {
+        "tp": 4074,
+        "fp": 1976,
+        "recall": 0.3454298795997965,
+        "precision": 0.6733884297520661,
+        "fp_per_frame": 0.8989990900818926,
+        "auroc": 0.8154213411647736,
+        "fp_change_vs_tuned_conf": 0.5846030473135526,
+        "fp_change_ci95": [
+          0.1747391332781564,
+          1.0804574868645216
+        ],
+        "recall_change_vs_tuned_conf": 0.013684996267728344
+      },
+      "physics_lr:track": {
+        "tp": 3652,
+        "fp": 982,
+        "recall": 0.309648974054604,
+        "precision": 0.788088044885628,
+        "fp_per_frame": 0.4467697907188353,
+        "auroc": 0.8310249912015752,
+        "fp_change_vs_tuned_conf": -0.21251002405773856,
+        "fp_change_ci95": [
+          -0.3017943042644237,
+          -0.1292738556046541
+        ],
+        "recall_change_vs_tuned_conf": -0.09131624782284153
+      },
+      "physics_lr:invariant": {
+        "tp": 3694,
+        "fp": 989,
+        "recall": 0.31321010683398337,
+        "precision": 0.7888105915011745,
+        "fp_per_frame": 0.4499545040946315,
+        "auroc": 0.8470354822317767,
+        "fp_change_vs_tuned_conf": -0.2068965517241379,
+        "fp_change_ci95": [
+          -0.3691970309898648,
+          -0.037140166823126285
+        ],
+        "recall_change_vs_tuned_conf": -0.08086588703657627
+      },
+      "physics_lr:invariant_class": {
+        "tp": 3645,
+        "fp": 869,
+        "recall": 0.30905545192470746,
+        "precision": 0.807487815684537,
+        "fp_per_frame": 0.3953594176524113,
+        "auroc": 0.8470868255191989,
+        "fp_change_vs_tuned_conf": -0.3031275060144346,
+        "fp_change_ci95": [
+          -0.40457130316035894,
+          -0.19116484715146626
+        ],
+        "recall_change_vs_tuned_conf": -0.09305797462055243
+      },
+      "physics_gbm:full": {
+        "tp": 2090,
+        "fp": 188,
+        "recall": 0.1772087502119722,
+        "precision": 0.9174714661984197,
+        "fp_per_frame": 0.08553230209281165,
+        "auroc": 0.8338090914910581,
+        "fp_change_vs_tuned_conf": -0.8492381716118684,
+        "fp_change_ci95": [
+          -0.8944742703688235,
+          -0.8068413194770997
+        ],
+        "recall_change_vs_tuned_conf": -0.4799701418263249
+      },
+      "physics_gbm:full_no_class": {
+        "tp": 1999,
+        "fp": 204,
+        "recall": 0.16949296252331694,
+        "precision": 0.9073990013617794,
+        "fp_per_frame": 0.09281164695177434,
+        "auroc": 0.8243096069914472,
+        "fp_change_vs_tuned_conf": -0.8364073777064955,
+        "fp_change_ci95": [
+          -0.8787568661705666,
+          -0.8018073213486718
+        ],
+        "recall_change_vs_tuned_conf": -0.5026125901965663
+      },
+      "physics_gbm:track": {
+        "tp": 3544,
+        "fp": 947,
+        "recall": 0.30049177547905714,
+        "precision": 0.7891338232019595,
+        "fp_per_frame": 0.43084622383985444,
+        "auroc": 0.824885486474011,
+        "fp_change_vs_tuned_conf": -0.24057738572574183,
+        "fp_change_ci95": [
+          -0.3276962185599448,
+          -0.17399292122147103
+        ],
+        "recall_change_vs_tuned_conf": -0.11818860413038068
+      },
+      "physics_gbm:invariant": {
+        "tp": 2371,
+        "fp": 260,
+        "recall": 0.201034424283534,
+        "precision": 0.9011782592170278,
+        "fp_per_frame": 0.11828935395814377,
+        "auroc": 0.8415082873655848,
+        "fp_change_vs_tuned_conf": -0.7914995990376905,
+        "fp_change_ci95": [
+          -0.855563784360822,
+          -0.7259929529788283
+        ],
+        "recall_change_vs_tuned_conf": -0.41005225180393134
+      },
+      "physics_gbm:invariant_class": {
+        "tp": 2591,
+        "fp": 273,
+        "recall": 0.2196879769374258,
+        "precision": 0.9046787709497207,
+        "fp_per_frame": 0.12420382165605096,
+        "auroc": 0.8522171915244753,
+        "fp_change_vs_tuned_conf": -0.781074578989575,
+        "fp_change_ci95": [
+          -0.8533222845730477,
+          -0.711766846810782
+        ],
+        "recall_change_vs_tuned_conf": -0.3553122667330182
+      }
+    },
+    "best_gate": "physics_gbm:invariant_class",
+    "per_site": [
+      {
+        "site": "Egensevej",
+        "frames": 499,
+        "fp_conf": 120,
+        "fp_best": 25,
+        "tp_conf": 153,
+        "tp_best": 108
+      },
+      {
+        "site": "Hadsundvej",
+        "frames": 200,
+        "fp_conf": 214,
+        "fp_best": 90,
+        "tp_conf": 1139,
+        "tp_best": 827
+      },
+      {
+        "site": "Hasserisvej",
+        "frames": 300,
+        "fp_conf": 299,
+        "fp_best": 30,
+        "tp_conf": 934,
+        "tp_best": 612
+      },
+      {
+        "site": "Hjorringvej",
+        "frames": 400,
+        "fp_conf": 351,
+        "fp_best": 69,
+        "tp_conf": 1082,
+        "tp_best": 635
+      },
+      {
+        "site": "Hobrovej",
+        "frames": 100,
+        "fp_conf": 9,
+        "fp_best": 4,
+        "tp_conf": 0,
+        "tp_best": 0
+      },
+      {
+        "site": "Ostre",
+        "frames": 400,
+        "fp_conf": 226,
+        "fp_best": 50,
+        "tp_conf": 529,
+        "tp_best": 316
+      },
+      {
+        "site": "Ringvej",
+        "frames": 299,
+        "fp_conf": 28,
+        "fp_best": 5,
+        "tp_conf": 182,
+        "tp_best": 93
+      }
+    ]
+  },
+  "E6": {
+    "n_test_frames": 1758,
+    "n_gt": 9434,
+    "methods": {
+      "conf": {
+        "tp": 3341,
+        "fp": 960,
+        "recall": 0.3541445834216663,
+        "precision": 0.7767960939316438,
+        "fp_per_frame": 0.5460750853242321,
+        "auroc": 0.8592739448656377
+      },
+      "yolo": {
+        "tp": 3340,
+        "fp": 961,
+        "recall": 0.3540385838456646,
+        "precision": 0.7765635898628226,
+        "fp_per_frame": 0.5466439135381115,
+        "auroc": 0.8592739448656377
+      },
+      "physics_lr:full": {
+        "tp": 3357,
+        "fp": 821,
+        "recall": 0.3558405766376935,
+        "precision": 0.8034944949736716,
+        "fp_per_frame": 0.4670079635949943,
+        "auroc": 0.8790078905436264,
+        "fp_change_vs_tuned_conf": -0.14479166666666665,
+        "fp_change_ci95": [
+          -0.29044623070409875,
+          -0.013860561439039201
+        ],
+        "recall_change_vs_tuned_conf": 0.004788985333732398
+      },
+      "physics_lr:full_no_class": {
+        "tp": 3346,
+        "fp": 826,
+        "recall": 0.3546745813016748,
+        "precision": 0.802013422818792,
+        "fp_per_frame": 0.46985210466439137,
+        "auroc": 0.873883717542722,
+        "fp_change_vs_tuned_conf": -0.13958333333333328,
+        "fp_change_ci95": [
+          -0.28669076005961247,
+          -0.0022285714285717887
+        ],
+        "recall_change_vs_tuned_conf": 0.0014965579167913745
+      },
+      "physics_lr:track": {
+        "tp": 3344,
+        "fp": 844,
+        "recall": 0.3544625821496714,
+        "precision": 0.7984718242597899,
+        "fp_per_frame": 0.4800910125142207,
+        "auroc": 0.8678975303126011,
+        "fp_change_vs_tuned_conf": -0.12083333333333335,
+        "fp_change_ci95": [
+          -0.17154602475993222,
+          -0.08307745790480921
+        ],
+        "recall_change_vs_tuned_conf": 0.0008979347500748247
+      },
+      "physics_lr:invariant": {
+        "tp": 3335,
+        "fp": 704,
+        "recall": 0.35350858596565615,
+        "precision": 0.8256994305521168,
+        "fp_per_frame": 0.4004550625711035,
+        "auroc": 0.8830614758365232,
+        "fp_change_vs_tuned_conf": -0.2666666666666667,
+        "fp_change_ci95": [
+          -0.4415751153268985,
+          -0.14019250630722
+        ],
+        "recall_change_vs_tuned_conf": -0.0017958695001496494
+      },
+      "physics_lr:invariant_class": {
+        "tp": 3327,
+        "fp": 693,
+        "recall": 0.35266058935764255,
+        "precision": 0.8276119402985075,
+        "fp_per_frame": 0.39419795221843,
+        "auroc": 0.885394709260009,
+        "fp_change_vs_tuned_conf": -0.27812499999999996,
+        "fp_change_ci95": [
+          -0.4416954830658705,
+          -0.16163448232809302
+        ],
+        "recall_change_vs_tuned_conf": -0.004190362167015849
+      },
+      "physics_gbm:full": {
+        "tp": 2877,
+        "fp": 357,
+        "recall": 0.3049607801568794,
+        "precision": 0.8896103896103896,
+        "fp_per_frame": 0.2030716723549488,
+        "auroc": 0.8952232529899422,
+        "fp_change_vs_tuned_conf": -0.628125,
+        "fp_change_ci95": [
+          -0.7299928297014783,
+          -0.5457333831394052
+        ],
+        "recall_change_vs_tuned_conf": -0.13888057467824
+      },
+      "physics_gbm:full_no_class": {
+        "tp": 2876,
+        "fp": 361,
+        "recall": 0.30485478058087767,
+        "precision": 0.888476984862527,
+        "fp_per_frame": 0.20534698521046643,
+        "auroc": 0.8902497909596528,
+        "fp_change_vs_tuned_conf": -0.6239583333333334,
+        "fp_change_ci95": [
+          -0.7344662607813293,
+          -0.5298307959534189
+        ],
+        "recall_change_vs_tuned_conf": -0.13917988626159827
+      },
+      "physics_gbm:track": {
+        "tp": 3335,
+        "fp": 811,
+        "recall": 0.35350858596565615,
+        "precision": 0.8043897732754463,
+        "fp_per_frame": 0.4613196814562002,
+        "auroc": 0.869713794468636,
+        "fp_change_vs_tuned_conf": -0.15520833333333328,
+        "fp_change_ci95": [
+          -0.21286717748052347,
+          -0.11614106195975893
+        ],
+        "recall_change_vs_tuned_conf": -0.0017958695001496494
+      },
+      "physics_gbm:invariant": {
+        "tp": 2994,
+        "fp": 379,
+        "recall": 0.3173627305490778,
+        "precision": 0.8876371182923214,
+        "fp_per_frame": 0.2155858930602958,
+        "auroc": 0.89323296362021,
+        "fp_change_vs_tuned_conf": -0.6052083333333333,
+        "fp_change_ci95": [
+          -0.7371994394536017,
+          -0.49231681361156027
+        ],
+        "recall_change_vs_tuned_conf": -0.10386111942532172
+      },
+      "physics_gbm:invariant_class": {
+        "tp": 2994,
+        "fp": 390,
+        "recall": 0.3173627305490778,
+        "precision": 0.8847517730496454,
+        "fp_per_frame": 0.22184300341296928,
+        "auroc": 0.8949003842794189,
+        "fp_change_vs_tuned_conf": -0.59375,
+        "fp_change_ci95": [
+          -0.7252911078108322,
+          -0.4749995332337565
+        ],
+        "recall_change_vs_tuned_conf": -0.10386111942532172
+      }
+    },
+    "best_gate": "physics_gbm:full",
+    "per_site": [
+      {
+        "site": "Egensevej",
+        "frames": 399,
+        "fp_conf": 100,
+        "fp_best": 28,
+        "tp_conf": 137,
+        "tp_best": 124
+      },
+      {
+        "site": "Hadsundvej",
+        "frames": 160,
+        "fp_conf": 145,
+        "fp_best": 46,
+        "tp_conf": 932,
+        "tp_best": 824
+      },
+      {
+        "site": "Hasserisvej",
+        "frames": 240,
+        "fp_conf": 247,
+        "fp_best": 111,
+        "tp_conf": 749,
+        "tp_best": 735
+      },
+      {
+        "site": "Hjorringvej",
+        "frames": 320,
+        "fp_conf": 276,
+        "fp_best": 129,
+        "tp_conf": 910,
+        "tp_best": 736
+      },
+      {
+        "site": "Hobrovej",
+        "frames": 80,
+        "fp_conf": 8,
+        "fp_best": 4,
+        "tp_conf": 0,
+        "tp_best": 0
+      },
+      {
+        "site": "Ostre",
+        "frames": 320,
+        "fp_conf": 162,
+        "fp_best": 34,
+        "tp_conf": 452,
+        "tp_best": 341
+      },
+      {
+        "site": "Ringvej",
+        "frames": 239,
+        "fp_conf": 22,
+        "fp_best": 5,
+        "tp_conf": 161,
+        "tp_best": 117
+      }
+    ]
+  },
+  "E1": {
+    "total_yolo_false_alarms": 1247,
+    "by_type": {
+      "background": {
+        "count": 423,
+        "share": 0.3392141138732959,
+        "removed_by_v1 gate (synthetic)": 0.2624113475177305,
+        "removed_by_lr:invariant_class (LOIO)": 0.6217494089834515
+      },
+      "duplicate": {
+        "count": 1,
+        "share": 0.0008019246190858059,
+        "removed_by_v1 gate (synthetic)": 0.0,
+        "removed_by_lr:invariant_class (LOIO)": 0.0
+      },
+      "poor_box": {
+        "count": 264,
+        "share": 0.21170809943865276,
+        "removed_by_v1 gate (synthetic)": 0.3712121212121212,
+        "removed_by_lr:invariant_class (LOIO)": 0.42803030303030304
+      },
+      "wrong_class": {
+        "count": 559,
+        "share": 0.4482758620689655,
+        "removed_by_v1 gate (synthetic)": 0.2880143112701252,
+        "removed_by_lr:invariant_class (LOIO)": 0.295169946332737
+      }
+    }
+  },
+  "exported_gate": {
+    "path": "uaev/assets/gate_real.json",
+    "features": "invariant",
+    "kind": "physics_lr",
+    "threshold": 0.43453601690261984,
+    "trained_on": "all 22 AAU RainSnow clips (human labels)"
+  }
+}

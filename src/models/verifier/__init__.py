@@ -1,1 +1,3 @@
-"""Initialize __init__.py files."""
+from src.models.verifier_engine import MobileCLIPVerifier
+
+__all__ = ["MobileCLIPVerifier"]
