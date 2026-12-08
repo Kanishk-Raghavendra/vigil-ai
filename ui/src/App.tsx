@@ -1,14 +1,16 @@
 import { useEffect, useState } from 'react';
-import { Activity, BarChart3, BookOpen, ShieldCheck } from 'lucide-react';
+import { Activity, BarChart3, BookOpen, Eye, ShieldCheck } from 'lucide-react';
 import { api } from './api';
 import { LiveDemo } from './pages/LiveDemo';
 import { Results } from './pages/Results';
 import { Method } from './pages/Method';
+import { LvlmChecker } from './pages/LvlmChecker';
 
-type Tab = 'demo' | 'results' | 'method';
+type Tab = 'demo' | 'lvlm' | 'results' | 'method';
 
 const TABS: { id: Tab; label: string; icon: typeof Activity }[] = [
   { id: 'demo', label: 'Live demo', icon: Activity },
+  { id: 'lvlm', label: 'VLM checker', icon: Eye },
   { id: 'results', label: 'Results', icon: BarChart3 },
   { id: 'method', label: 'How it works', icon: BookOpen },
 ];
@@ -72,6 +74,7 @@ export default function App() {
       </header>
       <main className="mx-auto max-w-[1500px] px-4 py-6 sm:px-6">
         {tab === 'demo' && <LiveDemo />}
+        {tab === 'lvlm' && <LvlmChecker />}
         {tab === 'results' && <Results />}
         {tab === 'method' && <Method />}
       </main>

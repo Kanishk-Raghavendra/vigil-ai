@@ -247,3 +247,79 @@ export const api = {
 };
 
 export const pct = (x: number, d = 1) => `${(100 * x).toFixed(d)}%`;
+
+// ---------------------------------------------------------------- edge VLM hallucination checker
+
+export interface LvlmVerdict {
+  obj: string;
+  source: string;
+  p_yes: number;
+  p_real: number;
+  hallucination: boolean;
+  reason: string;
+  det_max: number;
+}
+
+export interface LvlmAnalysis {
+  caption: string;
+  spans: { start: number; end: number; obj: string; negated: boolean }[];
+  probes: Record<string, number>;
+  verdicts: LvlmVerdict[];
+  caption_ms: number;
+  probe_ms: number;
+  check_ms: number;
+  threshold: number;
+  frame: number;
+}
+
+export interface LvlmFrame {
+  frame: number;
+  time: number;
+  image: string;
+  dets: YoloDet[];
+  detector_ms: number;
+  vlm: LvlmAnalysis | null;
+  vlm_busy: boolean;
+  vlm_age_frames: number | null;
+  stats: { frames: number; vlm_runs: number; claims: number; hallucinations: number };
+  model: string;
+}
+
+export interface EdgeProfileRow {
+  profile: string;
+  board?: string;
+  specs?: string;
+  model: string;
+  device_used?: string;
+  precision?: string;
+  weights_mb?: number;
+  footprint_mb?: number;
+  ram_budget_mb?: number;
+  fits_memory?: boolean;
+  median_ms?: { caption: number; probe: number; yolo: number; check: number };
+  detector_plus_checker_ms?: number;
+  keeps_up_at_10fps?: boolean;
+  vlm_caption_every_n_frames?: number;
+  claim_latency_s?: number;
+  skipped?: string;
+}
+
+export interface LvlmSummary {
+  pope: Record<string, { hallucination_rate_road: number; hallucination_rate_impossible: number; recall: number; yes_ratio: number }>;
+  chair: Record<string, { CHAIR_i: number; CHAIR_s: number }>;
+  checker: {
+    auroc_checker: number;
+    auroc_vlm_p_yes: number;
+    auroc_detector: number;
+    all: { claims: number; hallucination_share_before: number; hallucination_share_after: number; false_claims_caught: number; true_claims_flagged: number };
+  };
+  frames: number;
+  latency_ms: { caption_median: number; probe10_median: number };
+}
+
+export const lvlmApi = {
+  models: () => getJSON<{ models: { id: string; hf: string; checker: boolean }[] }>('/api/lvlm/models'),
+  results: () => getJSON<{ results: Record<string, LvlmSummary> | null; edge: EdgeProfileRow[] | null }>('/api/lvlm/results'),
+  streamUrl: (p: { video: string; model: string; corruption: string; severity: number; start: number; frames: number }) =>
+    `/api/lvlm/stream?video=${encodeURIComponent(p.video)}&model=${p.model}&corruption=${p.corruption}&severity=${p.severity}&start=${p.start}&frames=${p.frames}`,
+};

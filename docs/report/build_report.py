@@ -1,4 +1,7 @@
-"""Builds the Capstone Phase-3 project report (.docx) following the PES report guidelines.
+"""Builds the Capstone Phase-3 project report (.docx) for VIGIL, the real-time edge-device hallucination detector.
+
+Pages 1-2 (title page and certificate) come from the department template in docs/report/template and are
+filled in place; everything after them is generated here following the PES report guidelines.
 
   python docs/report/build_report.py docs/report/VIGIL_Capstone_Report.docx
 
@@ -6,7 +9,7 @@ Layout per the guidelines: A4, 2 cm margins, Times New Roman 12 pt body at 1.5 l
 chapter number + title centred (18 pt), sections 16 pt, subsections 14 pt (Bookman Old Style);
 figures and tables numbered chapter-wise; header (project title left, PES logo right) and footer
 (department | semester | page number) from the Introduction onwards; no header on a chapter's first page.
-All result tables are read from docs/uaev_results (the experiment outputs).
+All result tables are read from docs/uaev_results/lvlm (the benchmark outputs).
 """
 
 import csv
@@ -21,33 +24,33 @@ from docx.enum.table import WD_TABLE_ALIGNMENT
 from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_BREAK, WD_TAB_ALIGNMENT, WD_LINE_SPACING
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
-from docx.shared import Cm, Inches, Pt, RGBColor
+from docx.shared import Cm, Inches, Pt, RGBColor, Twips
 
 ROOT = Path(__file__).resolve().parents[2]
 FIG = ROOT / "docs" / "report" / "figures"
 RES = ROOT / "docs" / "uaev_results"
 LOGO = FIG / "logos" / "Page_1-2_image1.png"
 
-TITLE = "VIGIL: Uncertainty-Aware False-Alarm Filtering for Edge CCTV Detectors in Real Bad Weather"
-HEADER_TITLE = "VIGIL – Uncertainty-Aware False-Alarm Filtering for Edge CCTV"
+TITLE = "VIGIL: Real-Time Edge Device Hallucination Detector"
+HEADER_TITLE = "VIGIL – Real-Time Edge Device Hallucination Detector"
+PROJECT_ID = "PW25_MAR_02"
+TEMPLATE = ROOT / "docs" / "report" / "template" / "Page_1-2.docx"
+FIGL = FIG / "lvlm"
 TEAM = [("Keshav JK", "PES1UG23CS298"), ("D Karthikeyan", "PES1UG23AM139"),
         ("Hariraam K", "PES1UG23AM129"), ("Kanishk Raghavendra", "PES1UG23AM135")]
 GUIDE = "Dr. Mohammad Asif Raibag"
 GUIDE_DESIG = "Designation"  # TODO(team): fill in the guide's designation
-PERIOD = "August – Dec, 2026"
+PERIOD = "August – December, 2026"
 BODY = "Times New Roman"
 HEAD = "Bookman Old Style"
 
 # ----------------------------------------------------------------------------- data
 
-M = json.loads((RES / "metrics.json").read_text())
-STUDY = json.loads((RES / "real" / "study.json").read_text())
-AAU = json.loads((RES / "real" / "aau_rainsnow_clean.json").read_text())
-PAPER = json.loads((RES / "paper" / "paper_study.json").read_text())
-UNSEEN = list(csv.DictReader(open(RES / "unseen_corruption.csv")))
-PERCOND = list(csv.DictReader(open(RES / "per_condition.csv")))
-MAIN_OP = M["operating_points"]["Main result: same recall as stock YOLO"]
-LAT = M["latency_ms"]
+R_ = json.loads((RES / "lvlm" / "lvlm_results.json").read_text())
+EDGE = json.loads((RES / "lvlm" / "edge_profiles.json").read_text())
+S, L = R_["smolvlm-256m"], R_["smolvlm-500m"]
+COND_LABELS = [("clean", "clean"), ("rain-1", "rain 1"), ("rain-3", "rain 3"), ("rain-5", "rain 5"), ("fog-3", "fog 3"),
+               ("low_light-3", "low light 3"), ("gaussian_noise-3", "noise 3")]
 
 
 def pct(x, d=1, sign=False):
@@ -64,6 +67,9 @@ def ci(c):
 doc = Document()
 _fig_no, _tab_no, _eq_no, _alg_no = {}, {}, {}, {}
 CUR_CH = [0]
+# entries for the template-style contents tables: filled while the chapters are built
+ENTRIES = {"toc": [], "fig": [], "tab": []}
+TOC_PAGES_FILE = Path(__file__).resolve().parent / "toc_pages.json"
 
 
 def set_cell_shading(cell, hex_fill):
@@ -224,6 +230,8 @@ def bullets(items, numbered=False):
 
 
 def H2(t):
+    if isinstance(CUR_CH[0], int):
+        ENTRIES["toc"][-1][3].append(t)
     return doc.add_paragraph(t, style="Heading 2")
 
 
@@ -241,6 +249,7 @@ def figure(path, caption, width_in=6.3):
     p.paragraph_format.line_spacing = 1.0
     p.add_run().add_picture(str(path), width=Inches(width_in))
     doc.add_paragraph(f"Figure {num}: {caption}", style="Figure Caption")
+    ENTRIES["fig"].append((num, caption))
     return num
 
 
@@ -249,6 +258,7 @@ def table(rows, widths, caption, header=True, font_size=10.5, bold_first_col=Fal
     _tab_no[ch] = _tab_no.get(ch, 0) + 1
     num = f"{ch}.{_tab_no[ch]}"
     doc.add_paragraph(f"Table {num}: {caption}", style="Table Caption")
+    ENTRIES["tab"].append((num, caption))
     t = doc.add_table(rows=len(rows), cols=len(rows[0]))
     t.style = doc.styles["Table Grid"]
     t.alignment = WD_TABLE_ALIGNMENT.CENTER
@@ -333,42 +343,51 @@ def set_page(section):
     section.footer_distance = Cm(1.0)
 
 
+HF_SIZE = Pt(10.5)
+TEXT_W = Cm(17.0)  # A4 width minus the 2 cm left and right margins
+
+
+def _clear_style_tabs(p):
+    """The built-in Header/Footer styles carry tab stops at 8.25 cm and 16.5 cm; clear them so our own stops
+    (centre 8.5 cm, right 17 cm = the text width) decide the alignment."""
+    for pos in (Twips(4680), Twips(9360)):
+        p.paragraph_format.tab_stops.add_tab_stop(pos, WD_TAB_ALIGNMENT.CLEAR)
+
+
 def _footer_into(footer):
+    """Footer per the guidelines: Dept. of CSE (left) | semester (centre) | page number (right), under a rule."""
     footer.is_linked_to_previous = False
     p = footer.paragraphs[0]
     p.text = ""
-    para_border(p, "bottom", 8)
-    p.paragraph_format.space_after = Pt(2)
-    t = footer.add_table(rows=1, cols=3, width=Cm(17))
-    no_table_borders(t)
-    texts = ["Dept. of CSE(AI&ML)", PERIOD, None]
-    aligns = [WD_ALIGN_PARAGRAPH.LEFT, WD_ALIGN_PARAGRAPH.CENTER, WD_ALIGN_PARAGRAPH.RIGHT]
-    for j in range(3):
-        c = t.cell(0, j)
-        c.width = Cm(17 / 3)
-        cp = c.paragraphs[0]
-        cp.alignment = aligns[j]
-        cp.paragraph_format.line_spacing = 1.0
-        cp.paragraph_format.space_after = Pt(0)
-        r = cp.add_run()
-        r.font.size = Pt(10.5)
-        if texts[j] is None:
-            r.add_text("Page ")
-            r2 = cp.add_run()
-            r2.font.size = Pt(10.5)
-            add_field(r2, "PAGE", "1")
-        else:
-            r.add_text(texts[j])
+    p.alignment = WD_ALIGN_PARAGRAPH.LEFT
+    _clear_style_tabs(p)
+    p.paragraph_format.tab_stops.add_tab_stop(Cm(8.5), WD_TAB_ALIGNMENT.CENTER)
+    p.paragraph_format.tab_stops.add_tab_stop(TEXT_W, WD_TAB_ALIGNMENT.RIGHT)
+    p.paragraph_format.line_spacing = 1.0
+    p.paragraph_format.space_before = Pt(0)
+    p.paragraph_format.space_after = Pt(0)
+    para_border(p, "top", 8)
+    r = p.add_run(f"Dept. of CSE(AI&ML)\t{PERIOD}\tPage ")
+    r.font.size = HF_SIZE
+    r2 = p.add_run()
+    r2.font.size = HF_SIZE
+    add_field(r2, "PAGE", "1")
 
 
 def _header_into(header):
+    """Header per the guidelines: project title (left) and institution logo (right), over a rule, with a gap
+    before the page content."""
     header.is_linked_to_previous = False
     p = header.paragraphs[0]
     p.text = ""
-    p.paragraph_format.tab_stops.add_tab_stop(Cm(17), WD_TAB_ALIGNMENT.RIGHT)
+    p.alignment = WD_ALIGN_PARAGRAPH.LEFT
+    _clear_style_tabs(p)
+    p.paragraph_format.tab_stops.add_tab_stop(TEXT_W, WD_TAB_ALIGNMENT.RIGHT)
     p.paragraph_format.line_spacing = 1.0
+    p.paragraph_format.space_before = Pt(0)
+    p.paragraph_format.space_after = Pt(18)  # space between the header rule and the content
     r = p.add_run(HEADER_TITLE)
-    r.font.size = Pt(10.5)
+    r.font.size = HF_SIZE
     r.italic = True
     p.add_run("\t").add_picture(str(LOGO), height=Cm(1.0))
     para_border(p, "bottom", 8)
@@ -398,6 +417,7 @@ def chapter_section(first=False):
 def chapter(num, title):
     chapter_section(first=(num == 1))
     CUR_CH[0] = num
+    ENTRIES["toc"].append(("ch", num, title.upper(), []))
     doc.add_paragraph(f"CHAPTER {num}", style="Chapter Number")
     doc.add_paragraph(title.upper(), style="Heading 1")
 
@@ -405,126 +425,134 @@ def chapter(num, title):
 def unnumbered_chapter(title, key):
     chapter_section()
     CUR_CH[0] = key
+    ENTRIES["toc"].append(("un", key, title.upper(), []))
     doc.add_paragraph(title.upper(), style="Heading 1")
 
 
 # ----------------------------------------------------------------------------- front matter
 
-def title_page():
-    sec = doc.sections[0]
-    set_page(sec)
-    p = P(align=WD_ALIGN_PARAGRAPH.CENTER)
-    p.add_run().add_picture(str(LOGO), width=Inches(2.6))
-    def C(text, size, bold=True, after=4, italic=False):
-        q = P(text, align=WD_ALIGN_PARAGRAPH.CENTER, bold=bold, size=size, font="Arial", italic=italic)
-        q.paragraph_format.space_after = Pt(after)
-        q.paragraph_format.line_spacing = 1.15
-        return q
-    C("", 6, after=6)
-    C("Dissertation on", 16, after=10)
-    C(f"“{TITLE}”", 16, after=24)
-    C("Submitted in partial fulfilment of the requirements for the award of degree of", 12.5, bold=False, after=16)
-    C("Bachelor of Technology", 16, after=4)
-    C("in", 16, after=4)
-    C("Computer Science & Engineering (AI&ML)", 16, after=18)
-    C("UE23AM441A – Capstone Project Phase - 3", 14.5, after=24)
-    C("Submitted by:", 12, after=8)
-    team_table(font="Arial")
-    C("Under the guidance of", 12, bold=False, after=4)
-    g = doc.add_table(rows=1, cols=1)
-    g.alignment = WD_TABLE_ALIGNMENT.CENTER
-    no_table_borders(g)
-    gc = g.cell(0, 0)
-    for i, (txt, b) in enumerate([(GUIDE, True), (GUIDE_DESIG, False), ("PES University", False)]):
-        q = gc.paragraphs[0] if i == 0 else gc.add_paragraph()
-        q.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        q.paragraph_format.line_spacing = 1.15
-        q.paragraph_format.space_after = Pt(0)
-        r = q.add_run(txt)
-        r.font.name, r.bold, r.font.size = "Arial", b, Pt(12)
-        if txt == GUIDE_DESIG:
-            r.font.highlight_color = 7  # yellow: to be filled by the team
-    C("", 6, after=14)
-    C(PERIOD, 12, after=30)
-    C("DEPARTMENT OF COMPUTER SCIENCE AND ENGINEERING (AI&ML)", 12, after=2)
-    C("FACULTY OF ENGINEERING", 12, bold=False, after=2)
-    C("PES UNIVERSITY", 12, after=2)
-    C("(Established under Karnataka Act No. 16 of 2013)", 10, bold=False, after=2)
-    C("100ft Ring Road, Bengaluru – 560 085, Karnataka, India", 10, bold=False, after=0)
-    page_break()
+def _set_par(par, text, highlight=False):
+    """Replace a paragraph's text, keeping the formatting of its first run."""
+    runs = par.runs
+    runs[0].text = text
+    for r in runs[1:]:
+        r._r.getparent().remove(r._r)
+    if highlight:
+        runs[0].font.highlight_color = 7  # yellow: to be filled by the team
 
 
-def team_table(font="Arial", size=12):
-    t = doc.add_table(rows=len(TEAM), cols=2)
-    t.alignment = WD_TABLE_ALIGNMENT.CENTER
-    no_table_borders(t)
-    for i, (n, s) in enumerate(TEAM):
-        for j, txt in enumerate((n, s)):
-            c = t.cell(i, j)
-            c.width = Inches(2.6)
-            q = c.paragraphs[0]
-            q.alignment = WD_ALIGN_PARAGRAPH.LEFT if j == 0 else WD_ALIGN_PARAGRAPH.RIGHT
-            q.paragraph_format.line_spacing = 1.15
-            q.paragraph_format.space_after = Pt(0)
-            r = q.add_run(txt)
-            r.font.name, r.bold, r.font.size = font, True, Pt(size)
-    doc.add_paragraph().paragraph_format.space_after = Pt(2)
+def _template_pars():
+    out = list(doc.paragraphs)
+    for t in doc.tables:
+        for row in t.rows:
+            for c in row.cells:
+                out.extend(c.paragraphs)
+    return out
 
 
-def certificate():
-    p = P(align=WD_ALIGN_PARAGRAPH.CENTER)
-    p.add_run().add_picture(str(LOGO), width=Inches(2.2))
-    def C(text, size, bold=False, after=2):
-        q = P(text, align=WD_ALIGN_PARAGRAPH.CENTER, bold=bold, size=size, font="Arial")
-        q.paragraph_format.space_after = Pt(after)
-        q.paragraph_format.line_spacing = 1.15
-        return q
-    C("(Established under Karnataka Act No. 16 of 2013)", 8)
-    C("100ft Ring Road, Bengaluru – 560 085, Karnataka, India", 10)
-    C("FACULTY OF ENGINEERING", 12, True, after=14)
-    C("CERTIFICATE", 20, True, after=10)
-    C("This is to certify that the dissertation entitled", 12, after=6)
-    C(f"‘{TITLE}’", 14, True, after=6)
-    C("is a bonafide work carried out by", 12, after=6)
-    team_table(size=11)
-    q = P("in partial fulfilment for the completion of seventh semester Capstone Project Phase - 3 (UE23AM441A) in the "
-          "Program of Study - Bachelor of Technology in Computer Science and Engineering (AI&ML) under rules and "
-          "regulations of PES University, Bengaluru during the period August – December, 2026. It is certified that all "
-          "corrections / suggestions indicated for internal assessment have been incorporated in the report. The "
-          "dissertation has been approved as it satisfies the 7th semester academic requirements in respect of project "
-          "work.", size=10, font="Arial")
-    q.paragraph_format.line_spacing = 1.15
-    P("", space_after=18)
-    sig = doc.add_table(rows=1, cols=3)
-    sig.alignment = WD_TABLE_ALIGNMENT.CENTER
-    no_table_borders(sig)
-    for j, lines in enumerate([("Signature", GUIDE, GUIDE_DESIG), ("Signature", "Dr. Jayashree R", "Chairperson"),
-                               ("Signature", "Dr. Sridhar K S", "Registrar")]):
-        c = sig.cell(0, j)
-        c.width = Inches(2.2)
-        for i, txt in enumerate(lines):
-            q = c.paragraphs[0] if i == 0 else c.add_paragraph()
-            q.alignment = WD_ALIGN_PARAGRAPH.CENTER
-            q.paragraph_format.line_spacing = 1.15
-            q.paragraph_format.space_after = Pt(0)
-            r = q.add_run(txt)
-            r.font.name, r.font.size, r.bold = "Arial", Pt(10), i == 1
-            if txt == GUIDE_DESIG:
-                r.font.highlight_color = 7
-    P("", space_after=18)
-    P("External Viva", align=WD_ALIGN_PARAGRAPH.CENTER, bold=True, size=10, font="Arial")
-    ev = doc.add_table(rows=3, cols=2)
-    ev.style = doc.styles["Table Grid"]
-    ev.alignment = WD_TABLE_ALIGNMENT.CENTER
-    for i, (a, b) in enumerate([("Name of the Examiners", "Signature with Date"), ("1.", ""), ("2.", "")]):
-        for j, txt in enumerate((a, b)):
-            c = ev.cell(i, j)
-            c.width = Inches(3.0)
-            q = c.paragraphs[0]
-            q.paragraph_format.line_spacing = 1.6
-            r = q.add_run(txt)
-            r.font.name, r.font.size, r.bold = "Arial", Pt(10), i == 0
-    page_break()
+def insert_front_pages():
+    """Copy the department's Page 1-2 template (title page and certificate) to the start of the report, with its
+    table styles and logos, as a section of its own."""
+    import copy
+    import io
+
+    tdoc = Document(str(TEMPLATE))
+    body = doc.element.body
+    end = body.find(qn("w:sectPr"))
+    # table styles used by the template (and their parents)
+    tst, nst = tdoc.styles.element, doc.styles.element
+    have = {e.get(qn("w:styleId")) for e in nst.findall(qn("w:style"))}
+    byid = {e.get(qn("w:styleId")): e for e in tst.findall(qn("w:style"))}
+    want = {e.get(qn("w:val")) for e in tdoc.element.body.iter(qn("w:tblStyle"))}
+    while want:
+        sid = want.pop()
+        if sid in have or sid not in byid:
+            continue
+        el = copy.deepcopy(byid[sid])
+        nst.append(el)
+        have.add(sid)
+        b = el.find(qn("w:basedOn"))
+        if b is not None:
+            want.add(b.get(qn("w:val")))
+    for el in tdoc.element.body:
+        if el.tag == qn("w:sectPr"):
+            continue
+        e = copy.deepcopy(el)
+        for blip in e.iter(qn("a:blip")):
+            rid = blip.get(qn("r:embed"))
+            blob = tdoc.part.related_parts[rid].blob
+            new_rid, _ = doc.part.get_or_add_image(io.BytesIO(blob))
+            blip.set(qn("r:embed"), new_rid)
+        end.addprevious(e)
+    # section break that closes the template pages (A4, the template's own margins)
+    sp = copy.deepcopy(tdoc.element.body.find(qn("w:sectPr")))
+    sz = sp.find(qn("w:pgSz"))
+    sz.set(qn("w:w"), "11906")
+    sz.set(qn("w:h"), "16838")
+    brk = OxmlElement("w:p")
+    ppr = OxmlElement("w:pPr")
+    ppr.append(sp)
+    brk.append(ppr)
+    end.addprevious(brk)
+    set_page(doc.sections[-1])
+
+
+def protect_template():
+    """Pin the template's spacing and fonts on its own paragraphs, so the report styles set later
+    (Times New Roman 12 pt, 1.5 lines) do not reflow pages 1-2."""
+    for par in _template_pars():
+        pf = par.paragraph_format
+        if pf.line_spacing is None:
+            pf.line_spacing = 1.0
+        if pf.space_after is None:
+            pf.space_after = Pt(0)
+        if pf.space_before is None:
+            pf.space_before = Pt(0)
+        for r in par.runs:
+            if r.font.size is None:
+                r.font.size = Pt(11)
+        # empty lines: keep the template's 11 pt paragraph mark instead of the report's 12 pt Normal
+        ppr = par._p.get_or_add_pPr()
+        if ppr.find(qn("w:rPr")) is None:
+            rpr = OxmlElement("w:rPr")
+            sz = OxmlElement("w:sz")
+            sz.set(qn("w:val"), "22")
+            rpr.append(sz)
+            ppr.append(rpr)
+
+
+def fill_front_pages():
+    """Fill the department's Page 1-2 template (title page and certificate)."""
+    for par in doc.paragraphs:
+        t = par.text.strip()
+        if t in ("“Title of the project”",):
+            _set_par(par, f"“{TITLE}”")
+        elif t == "‘Title of the project’":
+            _set_par(par, f"‘{TITLE}’")
+        elif t.startswith("Project ID"):
+            _set_par(par, f"Project ID – {PROJECT_ID}")
+    # the certificate starts on page 2, at the paragraph holding its logo (a picture-only paragraph after "CERTIFICATE"'s
+    # address lines); the "100ft Ring Road" line of page 1 also carries drawings, so match on text
+    pars = doc.paragraphs
+    cert = next(i for i, par in enumerate(pars) if par.text.strip() == "CERTIFICATE")
+    logo = max(i for i, par in enumerate(pars[:cert]) if par._p.findall(".//" + qn("w:drawing"))
+               and not par.text.strip())
+    pars[logo].paragraph_format.page_break_before = True
+    names = "\n".join(n for n, _ in TEAM)
+    for ti in (0, 2):
+        t = doc.tables[ti]
+        for col, vals in ((0, [n for n, _ in TEAM]), (1, [s for _, s in TEAM])):
+            for par, v in zip(t.cell(0, col).paragraphs, vals):
+                _set_par(par, v)
+            for c in t.columns[col].cells:
+                c.width = Inches(3.2 if col == 0 else 2.4)  # long names on one line
+    g = doc.tables[1].cell(0, 0).paragraphs
+    _set_par(g[0], GUIDE)
+    if g[1].text.strip() == "Designation":
+        _set_par(g[1], GUIDE_DESIG, highlight=True)
+    sig = doc.tables[3].cell(0, 0).paragraphs
+    _set_par(sig[1], GUIDE)
+    _set_par(sig[2], GUIDE_DESIG, highlight=True)
 
 
 def declaration():
@@ -549,16 +577,20 @@ def declaration():
 
 
 def acknowledgement():
-    P("ACKNOWLEDGEMENT", align=WD_ALIGN_PARAGRAPH.CENTER, bold=True, size=16, space_after=18)
+    # heading 14 pt bold; paragraphs in the order the guidelines give: guide, chairperson, registrar, chancellor,
+    # vice-chancellor, project coordinator, family and friends
+    P("ACKNOWLEDGEMENT", align=WD_ALIGN_PARAGRAPH.CENTER, bold=True, size=14, space_after=18)
     paras = [
         f"We would like to express our gratitude to {GUIDE}, Department of Computer Science and Engineering (AI&ML), "
         "PES University, for the continuous guidance, assistance, and encouragement throughout the development of this "
         "UE23AM441A - Capstone Project Phase – 3.",
-        "We are deeply grateful to Prof. Jawahar Doreswamy, Chancellor – PES University, and Dr. Suryaprasad J, "
-        "Vice-Chancellor, PES University, for providing us various opportunities and enlightenment every step of the way.",
-        "We would like to thank Dr. Sridhar K S, Registrar, PES University, for his help. We take this opportunity to "
-        "thank Dr. Jayashree R, Chairperson, Department of Computer Science and Engineering (AI&ML), PES University, for "
-        "all the knowledge and support we have received from the department.",
+        "We take this opportunity to thank Dr. Jayashree R, Chairperson, Department of Computer Science and "
+        "Engineering (AI&ML), PES University, for all the knowledge and support we have received from the department.",
+        "We would like to thank Dr. Sridhar K S, Registrar, PES University, for his help.",
+        "We are deeply grateful to Prof. Jawahar Doreswamy, Chancellor – PES University, for providing us various "
+        "opportunities and enlightenment every step of the way.",
+        "We are deeply grateful to Dr. Suryaprasad J, Vice-Chancellor, PES University, for providing us various "
+        "opportunities and enlightenment every step of the way.",
         "We are grateful to the project coordinator, Dr. Chetana Srinivas, for organizing, managing, and helping with "
         "the entire process.",
         "Finally, this project could not have been completed without the continual support and encouragement we have "
@@ -569,16 +601,19 @@ def acknowledgement():
     page_break()
 
 
-ABSTRACT = [
-    "Small detectors running on CCTV cameras raise many wrong alerts in rain, snow, darkness or compressed video, and "
-    "operators soon stop trusting them. We built VIGIL, a light filter placed after an unmodified YOLO detector that "
-    "decides which detections should become alerts. It uses a logistic model over image quality measured against the "
-    "camera's normal behaviour, recent tracking history and box cues, constrained so that poorer image quality can "
-    "never raise trust. It adds about 7 ms of CPU time per frame and explains every alert it holds back.",
-    "With synthetic degradations of VIRAT footage the filter removed 37.5% of false alarms without losing real "
-    "detections, but this gain vanished on real rain and snow. Trained on real footage (AAU RainSnow, MOT17), it "
-    "removed 25–45% of false alarms on unseen intersections and was the only method tested that never did worse on a "
-    "new dataset.",
+ABSTRACT = [  # the guidelines allow at most 150 words
+    "Vision-language models (VLMs) small enough to run beside a traffic camera can describe a scene in words, but "
+    "they hallucinate objects that are not there. VIGIL is a real-time detector of these hallucinations. Every "
+    "object the VLM claims is checked against an independent YOLO11n detector over the last five frames, and a "
+    "sign-constrained logistic model returns a verdict with a reason in about 3 ms, while the VLM runs "
+    "asynchronously so the camera path keeps 10 fps. On human-labelled AAU RainSnow footage under clean, rain, fog, "
+    f"low-light and noise conditions, {pct(S['checker']['all']['hallucination_share_before'], 0)} (SmolVLM-256M) and "
+    f"{pct(L['checker']['all']['hallucination_share_before'], 0)} (SmolVLM-500M) of claimed objects were absent, and "
+    "the models' own confidence ranked them worse than chance. On unseen intersections VIGIL reached AUROC "
+    f"{S['checker']['auroc_checker']:.2f} and {L['checker']['auroc_checker']:.2f} and cut the 500M model's false "
+    f"“yes” rate from {pct(L['pope_after_check']['hallucination_rate_road_before'])} to "
+    f"{pct(L['pope_after_check']['hallucination_rate_road_after'])}, keeping 94% of true claims. Emulated "
+    "Raspberry Pi 5 and Jetson Orin Nano profiles fit the edge budget.",
 ]
 
 
@@ -589,11 +624,99 @@ def abstract():
     page_break()
 
 
-def toc_page(title, instr, note):
+def toc_page(title, brk=True):
+    """Title + placeholder; the template-style table is inserted here once the chapters exist."""
     P(title, align=WD_ALIGN_PARAGRAPH.CENTER, bold=True, size=16, space_after=12)
-    p = doc.add_paragraph()
-    add_field(p.add_run(), instr, note)
-    page_break()
+    marker = doc.add_paragraph()
+    if brk:
+        page_break()
+    return marker
+
+
+def _load_pages():
+    try:
+        return json.loads(TOC_PAGES_FILE.read_text())
+    except Exception:
+        return {}
+
+
+def _pg(pages, key):
+    n = pages.get(key)
+    return f"{int(n):02d}" if n else ""
+
+
+def _cell_par(cell, text, bold=False, align=None, indent=0, first=True, spacing=1.0, after=0):
+    par = cell.paragraphs[0] if first else cell.add_paragraph()
+    par.paragraph_format.line_spacing = spacing
+    par.paragraph_format.space_after = Pt(after)
+    par.paragraph_format.space_before = Pt(0)
+    par.alignment = align if align is not None else WD_ALIGN_PARAGRAPH.LEFT
+    if indent:
+        par.paragraph_format.left_indent = Twips(indent)
+    if text:
+        r = par.add_run(text)
+        r.bold = bold
+        r.font.size = Pt(12)
+        r.font.name = BODY
+    return par
+
+
+def _contents_table(marker, head1, widths, rows):
+    """Borderless 3-column table like the PES template (Page 3-8): No. | Title | Page No."""
+    t = doc.add_table(rows=1 + len(rows), cols=3)
+    t.alignment = WD_TABLE_ALIGNMENT.CENTER
+    t.autofit = False
+    tblPr = t._tbl.tblPr
+    mar = OxmlElement("w:tblCellMar")
+    for side in ("top", "left", "bottom", "right"):
+        e = OxmlElement(f"w:{side}")
+        e.set(qn("w:w"), "55")
+        e.set(qn("w:type"), "dxa")
+        mar.append(e)
+    tblPr.append(mar)
+    for j, w in enumerate(widths):
+        t.columns[j].width = Twips(w)
+        for c in t.columns[j].cells:
+            c.width = Twips(w)
+    for j, h in enumerate((head1, "Title", "Page No.")):
+        _cell_par(t.cell(0, j), h, bold=True, align=WD_ALIGN_PARAGRAPH.CENTER, spacing=1.5)
+    for i, fill in enumerate(rows, start=1):
+        fill(t.rows[i])
+    marker._p.addprevious(t._tbl)
+    marker._p.getparent().remove(marker._p)
+
+
+def fill_contents(m_toc, m_fig, m_tab):
+    pages = _load_pages()
+    C = WD_ALIGN_PARAGRAPH.CENTER
+
+    def ch_row(e):
+        kind, key, title, secs = e
+        def f(row):
+            if kind == "ch":
+                _cell_par(row.cells[0], f"{key}.", bold=True, align=C, spacing=1.5)
+                cell = row.cells[1]
+            else:
+                cell = row.cells[0].merge(row.cells[1])
+            _cell_par(cell, title, bold=True, spacing=1.5)
+            for sct in secs:
+                _cell_par(cell, sct, indent=720, first=False, spacing=1.5)
+            _cell_par(row.cells[2], _pg(pages, f"{kind}:{key}"), bold=True, align=C, spacing=1.5)
+        return f
+
+    def item_row(prefix):
+        def make(e):
+            num, cap = e
+            def f(row):
+                _cell_par(row.cells[0], num, align=C, after=6)
+                _cell_par(row.cells[1], cap, after=6)
+                _cell_par(row.cells[2], _pg(pages, f"{prefix}:{num}"), align=C, after=6)
+            return f
+        return make
+
+    _contents_table(m_toc, "Chapter No.", (1410, 7255, 1091), [ch_row(e) for e in ENTRIES["toc"]])
+    _contents_table(m_fig, "Figure No.", (1431, 7186, 1139), [item_row("fig")(e) for e in ENTRIES["fig"]])
+    _contents_table(m_tab, "Table No.", (1431, 7186, 1139), [item_row("tab")(e) for e in ENTRIES["tab"]])
 
 
 # ----------------------------------------------------------------------------- chapters
@@ -601,820 +724,849 @@ def toc_page(title, instr, note):
 def ch1():
     chapter(1, "Introduction")
     H2("1.1 Background")
-    P("Most CCTV systems no longer just record video for someone to watch later. A small object detector, very often a "
-      "member of the YOLO family, now runs on or beside each camera and flags people and vehicles as they appear. "
-      "Doing this at the edge keeps latency low and avoids sending every frame to a central server, which also helps "
-      "with bandwidth and privacy. The price is that the models have to be tiny. YOLO11n, the model we use most in "
-      "this project, has about 2.6 million parameters and handles a frame in a few tens of milliseconds on a laptop GPU.")
-    P("These small models learn mostly from clear daytime photographs, while an outdoor camera spends much of its life "
-      "looking through rain, snow, fog, night-time noise, glare and aggressive video compression. In those conditions "
-      "the detector starts reporting things that are not there, or reports the wrong thing. Figure 1.1 shows a case we "
-      "ran into early on: in synthetic rain, YOLO11n decided that a row of parked cars were boats. Every such mistake "
-      "can end up as an alert in front of an operator.")
-    figure(FIG / "fig1_1_demo_rain.jpg", "Stock YOLO11n (left) under synthetic rain labels parked cars as “boat”; the "
-                                         "proposed wrapper (right) suppresses these alerts and keeps a reason for each.",
-           6.3)
+    P("Traffic and city cameras increasingly carry a small computer next to the lens. Until recently that computer ran "
+      "an object detector, which can only draw boxes around a fixed list of classes. A newer kind of model, the "
+      "vision-language model (VLM), can instead look at a frame and answer in words: it writes a caption such as “a "
+      "bus waits at the crossing while two people cross”, or answers a question such as “is there a truck in the "
+      "left lane?”. Models small enough for edge hardware now exist. SmolVLM-256M and SmolVLM-500M, the two models used "
+      "in this project, have a quarter and a half of a billion parameters respectively and run on a single-board "
+      "computer without a data-centre GPU [1].")
+    P("Words are a far richer interface than boxes, but they come with a well-known failure. VLMs **hallucinate**: they "
+      "mention objects that are not in the image. A caption that invents a pedestrian or a truck is not a harmless "
+      "slip on a traffic camera, because the text may trigger an alert, enter an incident log or answer an operator's "
+      "search. Figure 1.1 shows three captions written by the edge models in this project on real footage from the "
+      "AAU RainSnow dataset, each of which describes an object that the human annotators did not see.")
+    figure(FIGL / "examples.jpg", "Real hallucinations by the edge VLMs on AAU RainSnow frames: each caption names an "
+                                  "object that is not in the labelled region", 6.5)
     H2("1.2 Motivation")
-    P("Wrong alerts are not just an annoyance. Security staff who see many of them each hour start to dismiss alerts "
-      "without looking, and then a real event slips through. This is usually called alert fatigue. The two common "
-      "fixes both have problems. Retraining the detector for every site and season needs labelled footage from each "
-      "installation and a fresh deployment each time. Raising the confidence threshold is easy, but it throws away "
-      "real detections along with the false ones.")
-    P("We wanted something in between: a small component that sits after the detector, leaves the detector itself "
-      "untouched, and removes false alarms while keeping the real ones. If it could also say why it rejected a "
-      "detection, an operator or auditor would be able to check its decisions.")
-    H2("1.3 Evolution of the Project")
-    P("The project did not start in its current form. In the earlier phases, VIGIL looked at hallucinations in "
-      "vision-language captions, that is, checking whether statements produced by a captioning model were actually "
-      "supported by the image. For Review 2 we moved to a rule-based verifier for CCTV detections. When we audited "
-      "that pipeline at the start of Phase 3, we found that some of its components were running on simulated detector "
-      "output and that some reported numbers came from hard-coded tables rather than from experiments. We withdrew "
-      "those results.")
-    P("We then refocused the project on a question we could answer with real measurements: can a cheap, "
-      "uncertainty-aware filter reduce false alarms from an edge detector, and does it still work on real bad-weather "
-      "footage labelled by people? Everything reported in this document comes from code in the project repository, "
-      "and Appendix B lists the commands needed to reproduce it.")
-    H2("1.4 Objectives")
-    P("The objectives of Phase 3 were:")
+    P("Hallucination in large VLMs has been studied mostly with big models, on clean photographs, offline. The setting "
+      "of a roadside camera differs in three ways that make the problem worse and the usual remedies harder to apply.")
     bullets([
-        "to build a wrapper that gives each detection from an unmodified detector a trust score, holds back "
-        "untrustworthy detections, and records a readable reason for each one;",
-        "to keep the wrapper cheap, at a few milliseconds of CPU time per frame;",
-        "to create a reproducible set of synthetic degradations on real CCTV video for studying failure cases;",
-        "to evaluate the wrapper on human-labelled real footage, on sites and datasets it was not trained on, against "
-        "established baselines, and to report what did not work as well as what did;",
-        "to provide an application that shows the wrapper running live and presents all of our results.",
+        "**The models are small.** An edge VLM sees the frame at a low resolution through a few hundred visual tokens, "
+        "so distant people and vehicles shrink to a handful of pixels, and its language model has fewer parameters "
+        "to keep its answers tied to the image.",
+        "**The weather is bad.** Rain, fog, darkness and sensor noise remove visual evidence. When the image says "
+        "little, the language prior (what a street usually contains) fills the gap.",
+        "**The answers are needed now.** A camera produces ten or more frames a second. Remedies that rerun the model "
+        "several times, retrain it, or call a large external model do not fit the time or memory budget.",
     ])
+    P("A further difficulty is that the VLM cannot be asked to police itself. As Chapter 8 shows, the probability the "
+      f"model assigns to its own “yes” answers separates real objects from invented ones worse than chance "
+      f"(AUROC {S['checker']['auroc_vlm_p_yes']:.2f} and {L['checker']['auroc_vlm_p_yes']:.2f} for the two models). "
+      "A trustworthy edge system therefore needs an independent check that is fast enough to run beside the camera.")
+    H2("1.3 Evolution of the Project")
+    P("The earlier phases of VIGIL worked at the level of the object detector: they studied when a detector's boxes "
+      "can be trusted under poor image quality and built the streaming, evaluation and demonstration infrastructure "
+      "that this phase reuses. Those phases used a simulated captioner in place of a real language model, which meant "
+      "that the central claim of the project (that an edge VLM hallucinates and that the hallucinations can be "
+      "caught in real time) had not been measured. Phase 3 closes that gap: it runs real edge VLMs on real labelled "
+      "traffic footage, measures how often they hallucinate, and builds and evaluates the real-time detector of "
+      "those hallucinations described in this report.")
+    H2("1.4 Objectives")
+    bullets([
+        "Run a real edge-sized VLM on live traffic video and turn its output into checkable object claims.",
+        "Measure how often the VLM hallucinates, against human labels, on clean footage and under rain, fog, low light "
+        "and sensor noise.",
+        "Design a detector of hallucinations that verifies every claimed object against independent visual evidence, "
+        "gives a reason for each verdict, and adds negligible cost.",
+        "Show that the complete pipeline fits the memory and time budget of representative edge boards.",
+        "Deliver a live demonstration and a reproducible benchmark.",
+    ], numbered=True)
     H2("1.5 Scope")
-    P("We consider fixed outdoor CCTV cameras running COCO-trained YOLO detectors (YOLO11n and YOLOv8n). The wrapper only "
-      "removes detections. It cannot find an object the detector missed, and it never retrains or changes the detector. "
-      "Our evaluation covers road users: people, cars, trucks, buses, bicycles and motorcycles. All timing "
-      "measurements were taken on an Apple M3 laptop, because we did not have access to an embedded board.")
+    P("The work concerns **object hallucination**: claims that an object of a given class is present. It covers the "
+      "six road-user classes labelled in AAU RainSnow (person, bicycle, car, motorcycle, bus, truck) and four objects "
+      "that never occur at these intersections (boat, train, airplane, horse), which serve as a sanity check. "
+      "Hallucinated attributes (colours, counts) and relations (“next to”, “behind”) are outside the scope. The edge "
+      "boards are profiled by emulation on the development machine; running on the physical boards is future work.")
     H2("1.6 Contributions")
-    P("The main outcomes of the project are the following.")
-    P("First, we designed the UAEV gate, a logistic model whose weights are restricted by sign. Cues such as sharpness "
-      "or a long, stable track may only increase trust, while cues such as noise or compression artefacts may only "
-      "decrease it. We added this after an unconstrained version learned the shortcut “noisy frames are more "
-      "trustworthy” and failed badly on a condition it had not seen.")
-    P("Second, we set up an evaluation that is hard to fool. Thresholds are chosen on training data only, results are "
-      "reported on held-out sites and on a completely different dataset, threshold-free comparisons are made within each "
-      "held-out site, and every headline number has a bootstrap confidence interval.")
-    P("Third, the experiments produced several findings that we did not expect: a rule based only on image quality "
-      "brings no improvement; results on synthetic corruptions overstate the benefit on real weather; a strong "
-      "meta-classifier (MetaDetect-style) is the best method within a dataset but becomes much worse on a new one; our "
-      "gate is the only method that never got worse across datasets; and most real false alarms are actually boxes "
-      "on real objects rather than on empty background.")
-    P("Finally, the work is packaged as a tested Python library, a FastAPI service and a React dashboard with a live "
-      "side-by-side demonstration.")
+    bullets([
+        "**A measured account of edge-VLM hallucination on traffic cameras.** Using 770 labelled frame-and-condition "
+        f"cases per model, we find that {pct(S['checker']['all']['hallucination_share_before'], 0)} (256M) and "
+        f"{pct(L['checker']['all']['hallucination_share_before'], 0)} (500M) of the objects the models claim are not "
+        "there, and that captions invent objects most often in low light and fog.",
+        "**Evidence that the VLM cannot judge its own claims**, since its confidence ranks real objects below invented "
+        "ones.",
+        "**A real-time grounded hallucination detector** that checks each claim against YOLO11n detections pooled over "
+        "a five-frame window, using a small sign-constrained model that explains every verdict and costs about 3 ms.",
+        "**An honest evaluation**: leave-one-intersection-out testing, bootstrap confidence intervals, a feature set "
+        "fixed before the full run, and a clear statement of where the approach stops working.",
+        "**An edge feasibility study and a live demonstration** of the full asynchronous pipeline.",
+    ])
     H2("1.7 Organisation of the Report")
-    P("Chapter 2 states the problem formally, and Chapter 3 reviews related work. Chapter 4 lists the requirements and "
-      "Chapter 5 describes the high-level and low-level design. Chapter 6 explains the method: the degradation testbed, "
-      "the evidence the gate uses, the gate itself and how we evaluate it. Chapter 7 covers implementation, pseudocode "
-      "and testing. Chapter 8 presents and discusses the results, and Chapter 9 concludes. Appendix A lists acronyms and "
-      "Appendix B is a short user manual.")
+    P("Chapter 2 states the problem formally and explains why hallucination happens. Chapter 3 reviews related work. "
+      "Chapter 4 lists the requirements and Chapter 5 the system design. Chapter 6 describes the method and the "
+      "evaluation protocol, and Chapter 7 the implementation and testing. Chapter 8 presents and discusses the results, "
+      "and Chapter 9 concludes with limitations and future work.")
 
 
 def ch2():
     chapter(2, "Problem Statement")
     H2("2.1 Problem Statement")
-    P("A fixed CCTV camera produces a stream of detections from an edge detector that we are not allowed to change. "
-      "For each detection we must decide, in real time, whether it should raise an alert. The aim is to cut the false "
-      "alarms caused by bad weather, low light, blur and compression, while alerting on at least as many real objects "
-      "as the detector does with its default confidence threshold. The decision has to be cheap to compute, has to work "
-      "on cameras and scenes that were not part of training, and has to come with a reason when a detection is held back.")
+    P("Given a live video stream from a traffic camera and a vision-language model running on an edge device next to "
+      "it, decide in real time, for every object the model claims to see, whether that object is actually present in "
+      "the scene, and flag the claims that are not supported. The decision must be explainable to an operator, must "
+      "not depend on the model judging itself, and must fit within the compute and memory of an edge board alongside "
+      "the model.")
     H2("2.2 Formal Definition")
-    P("Frame I_t gives a set of detections d_i = (b_i, c_i, s_i): a bounding box b_i, a class c_i and a confidence s_i. "
-      "From the image, the camera's recent history and the detection itself we compute an evidence vector x_i, and from "
-      "it a trust score:")
-    equation("t_i = f_w(x_i) ∈ [0, 1]")
-    P("A detection becomes an alert when t_i ≥ τ. If TP(τ) and FP(τ) are the numbers of true and false positives that "
-      "survive the threshold, we want:")
-    equation("min_{w, τ}  FP(τ)   subject to   TP(τ) ≥ TP_YOLO(s ≥ 0.25)")
-    P("In words, fewer false alarms than the stock detector without losing recall. Since no labels exist once the "
-      "system is deployed, τ has to be fixed using training data, and f_w has to carry over to cameras it never saw.")
-    H2("2.3 Challenges")
-    P("Several things make this harder than it first looks. Bad conditions damage real detections and create false ones "
-      "at the same time: rain blurs a real car just as much as it creates a spurious box, so image quality on its own "
-      "cannot tell the two apart. Cameras also differ a great deal in resolution, sensor noise, compression settings "
-      "and viewpoint, so a cue that is meaningful for one camera can mean something quite different for another.")
-    P("Choosing the operating point is a problem of its own, because a threshold that keeps 95% of real objects on one "
-      "site may keep far fewer on another. The filter must also remain cheap compared with the detector. Finally, there "
-      "is little labelled bad-weather CCTV footage, and the datasets that exist label only some classes and some parts "
-      "of the image. If this is not handled carefully, correctly detected but unlabelled objects get counted as false "
-      "alarms.")
-    H2("2.4 Assumptions")
-    P("We assume fixed cameras whose frames are sampled at roughly 10 frames per second, a COCO-trained YOLO detector "
-      "used exactly as released, and access to some labelled footage from other sites for training the gate.")
+    P("Let I_t be the frame at time t and let the VLM produce a caption c_t and probe answers p_t(o) = P(“yes” | “Is "
+      "there a o in the image?”) for each object class o in a vocabulary V. A **claim** is a pair (t, o) such that o "
+      "is mentioned without negation in c_t, or p_t(o) ≥ 0.5. Let y(t, o) ∈ {0, 1} be the ground truth: 1 if an object "
+      "of class o is labelled inside the evaluated region of I_t. A claim is a **hallucination** when y(t, o) = 0.")
+    P("The detector of hallucinations computes a feature vector x(t, o) from evidence that does not come from the VLM's "
+      "language output, and a score")
+    equation("s(t, o) = σ( wᵀ z(x(t, o)) + b ),   z(x) = clip((x − μ) / σₓ, −3, 3)")
+    P("which estimates P(y = 1 | x). A claim is flagged when s < τ. The threshold τ is chosen on training data so that "
+      "a fraction r of true claims is kept; we use r = 0.95, so that the detector removes at most about one real "
+      "object in twenty. The quality of the score is measured by the area under the ROC curve (AUROC) for "
+      "separating true claims from hallucinations, and its effect by the share of claims that are false before and "
+      "after flagged claims are removed.")
+    H2("2.3 Why Hallucination Occurs")
+    P("A VLM joins a vision encoder, which turns the image into a sequence of feature vectors, to a language model, "
+      "which writes text conditioned on those vectors. Hallucinations arise where the two disagree and the language "
+      "model wins. Several mechanisms are visible in our data.")
+    bullets([
+        "**Language priors.** The language model was trained on very many captions in which streets come with cars, "
+        "people and trucks. When the visual evidence is weak, the most probable continuation of “a street with cars "
+        "and …” is a typical object, not the one in the frame.",
+        "**Limited resolution.** SmolVLM sees the frame at 512 pixels on its longest side. A pedestrian that is 40 "
+        "pixels tall in the camera image covers only a few visual tokens, so the model cannot verify small objects.",
+        "**Degraded images.** Rain streaks, fog, darkness and noise remove the cues that would contradict the prior, "
+        "so the share of invented objects rises.",
+        "**Agreement bias.** A question that names an object suggests that the object is there; small models in "
+        "particular tend to answer “yes”.",
+        "**Confusable classes.** A van becomes a truck and a scooter a bicycle: the model sees something vehicle-like "
+        "and picks the wrong word.",
+        "**No self-knowledge.** The model's confidence is produced by the same process that produces the error, so a "
+        "confident prior looks exactly like a confident observation.",
+    ])
+    H2("2.4 Challenges")
+    bullets([
+        "**Ground truth.** Absence must be reliable: an object outside the annotated region, or in an ignore zone, "
+        "cannot be scored. We mask every frame to its labelled region and drop unjudgeable classes.",
+        "**Time budget.** The VLM needs seconds per frame on edge hardware, while the camera delivers a frame every "
+        "100 ms; the check must not slow the camera path.",
+        "**Weather.** The independent evidence (a detector) is also weaker in bad weather, which limits how much it "
+        "can contradict the VLM.",
+        "**Generalisation.** A detector of hallucinations tuned on one intersection must work on another.",
+    ])
+    H2("2.5 Assumptions")
+    bullets([
+        "The camera is fixed, and a lightweight object detector can run on every frame beside the VLM.",
+        "Object classes of interest are covered by the detector's vocabulary (COCO classes for YOLO11n).",
+        "AAU RainSnow labels are complete inside the masked region, apart from explicitly marked ignore regions.",
+        "Edge latencies can be estimated by emulation on the development machine; memory footprints carry over.",
+    ])
 
 
 REFS = [
-    "J. Redmon, S. Divvala, R. Girshick, and A. Farhadi, “You only look once: Unified, real-time object detection,” in Proc. IEEE Conf. Comput. Vis. Pattern Recognit. (CVPR), 2016, pp. 779–788.",
-    "G. Jocher, A. Chaurasia, and J. Qiu, “Ultralytics YOLOv8,” 2023. [Online]. Available: https://github.com/ultralytics/ultralytics",
+    "A. Marafioti, O. Zohar, M. Farré, M. Noyan, E. Bakouch, P. Cuenca, et al., “SmolVLM: Redefining small and "
+    "efficient multimodal models,” arXiv:2504.05299, 2025.",
+    "Y. Li, Y. Du, K. Zhou, J. Wang, W. X. Zhao and J.-R. Wen, “Evaluating object hallucination in large "
+    "vision-language models,” in Proc. EMNLP, 2023.",
+    "A. Rohrbach, L. A. Hendricks, K. Burns, T. Darrell and K. Saenko, “Object hallucination in image captioning,” in "
+    "Proc. EMNLP, 2018.",
+    "S. Yin, C. Fu, S. Zhao, T. Xu, H. Wang, D. Sui, et al., “Woodpecker: Hallucination correction for multimodal "
+    "large language models,” arXiv:2310.16045, 2023.",
+    "S. Leng, H. Zhang, G. Chen, X. Li, S. Lu, C. Miao and L. Bing, “Mitigating object hallucinations in large "
+    "vision-language models through visual contrastive decoding,” in Proc. CVPR, 2024.",
+    "Q. Huang, X. Dong, P. Zhang, B. Wang, C. He, J. Wang, et al., “OPERA: Alleviating hallucination in multi-modal "
+    "large language models via over-trust penalty and retrospection-allocation,” in Proc. CVPR, 2024.",
+    "Y. Zhou, C. Cui, J. Yoon, L. Zhang, Z. Deng, C. Finn, M. Bansal and H. Yao, “Analyzing and mitigating object "
+    "hallucination in large vision-language models,” in Proc. ICLR, 2024.",
+    "H. Liu, C. Li, Q. Wu and Y. J. Lee, “Visual instruction tuning,” in Proc. NeurIPS, 2023.",
+    "T. Yu, Y. Yao, H. Zhang, T. He, Y. Han, G. Cui, et al., “RLHF-V: Towards trustworthy MLLMs via behavior "
+    "alignment from fine-grained correctional human feedback,” in Proc. CVPR, 2024.",
+    "Z. Sun, S. Shen, S. Cao, H. Liu, C. Li, Y. Shen, et al., “Aligning large multimodal models with factually "
+    "augmented RLHF,” arXiv:2309.14525, 2023.",
+    "A. Gunjal, J. Yin and E. Bas, “Detecting and preventing hallucinations in large vision language models,” in "
+    "Proc. AAAI, 2024.",
+    "J. Wang, Y. Wang, G. Xu, J. Zhang, Y. Gu, H. Jia, et al., “AMBER: An LLM-free multi-dimensional benchmark for "
+    "MLLMs hallucination evaluation,” arXiv:2311.07397, 2023.",
+    "T. Guan, F. Liu, X. Wu, R. Xian, Z. Li, X. Liu, et al., “HallusionBench: An advanced diagnostic suite for "
+    "entangled language hallucination and visual illusion in large vision-language models,” in Proc. CVPR, 2024.",
+    "S. Liu, Z. Zeng, T. Ren, F. Li, H. Zhang, J. Yang, et al., “Grounding DINO: Marrying DINO with grounded "
+    "pre-training for open-set object detection,” in Proc. ECCV, 2024.",
     "G. Jocher and J. Qiu, “Ultralytics YOLO11,” 2024. [Online]. Available: https://github.com/ultralytics/ultralytics",
-    "Y. Zhao et al., “DETRs beat YOLOs on real-time object detection,” in Proc. IEEE/CVF Conf. Comput. Vis. Pattern Recognit. (CVPR), 2024.",
-    "D. Hendrycks and T. Dietterich, “Benchmarking neural network robustness to common corruptions and perturbations,” in Proc. Int. Conf. Learn. Represent. (ICLR), 2019.",
-    "C. Michaelis et al., “Benchmarking robustness in object detection: Autonomous driving when winter is coming,” arXiv:1907.07484, 2019.",
-    "Y. Gal and Z. Ghahramani, “Dropout as a Bayesian approximation: Representing model uncertainty in deep learning,” in Proc. Int. Conf. Mach. Learn. (ICML), 2016.",
-    "B. Lakshminarayanan, A. Pritzel, and C. Blundell, “Simple and scalable predictive uncertainty estimation using deep ensembles,” in Proc. Adv. Neural Inf. Process. Syst. (NeurIPS), 2017.",
-    "D. Miller, L. Nicholson, F. Dayoub, and N. Sünderhauf, “Dropout sampling for robust object detection in open-set conditions,” in Proc. IEEE Int. Conf. Robot. Autom. (ICRA), 2018.",
-    "A. Kendall and Y. Gal, “What uncertainties do we need in Bayesian deep learning for computer vision?,” in Proc. Adv. Neural Inf. Process. Syst. (NeurIPS), 2017.",
-    "D. Hendrycks and K. Gimpel, “A baseline for detecting misclassified and out-of-distribution examples in neural networks,” in Proc. Int. Conf. Learn. Represent. (ICLR), 2017.",
-    "C. Guo, G. Pleiss, Y. Sun, and K. Q. Weinberger, “On calibration of modern neural networks,” in Proc. Int. Conf. Mach. Learn. (ICML), 2017.",
-    "F. Küppers, J. Kronenberger, A. Shantia, and A. Haselhoff, “Multivariate confidence calibration for object detection,” in Proc. IEEE/CVF Conf. Comput. Vis. Pattern Recognit. Workshops (CVPRW), 2020.",
-    "J. Platt, “Probabilistic outputs for support vector machines and comparisons to regularized likelihood methods,” in Advances in Large Margin Classifiers. Cambridge, MA, USA: MIT Press, 1999.",
-    "M. Schubert, K. Kahl, and M. Rottmann, “MetaDetect: Uncertainty quantification and prediction quality estimates for object detection,” in Proc. Int. Joint Conf. Neural Netw. (IJCNN), 2021.",
-    "A. Bewley, Z. Ge, L. Ott, F. Ramos, and B. Upcroft, “Simple online and realtime tracking,” in Proc. IEEE Int. Conf. Image Process. (ICIP), 2016.",
-    "Y. Zhang et al., “ByteTrack: Multi-object tracking by associating every detection box,” in Proc. Eur. Conf. Comput. Vis. (ECCV), 2022.",
-    "J. L. Pech-Pacheco, G. Cristóbal, J. Chamorro-Martínez, and J. Fernández-Valdivia, “Diatom autofocusing in brightfield microscopy: A comparative study,” in Proc. Int. Conf. Pattern Recognit. (ICPR), 2000.",
-    "J. Immerkær, “Fast noise variance estimation,” Comput. Vis. Image Underst., vol. 64, no. 2, pp. 300–302, 1996.",
-    "S. Oh et al., “A large-scale benchmark dataset for event recognition in surveillance video,” in Proc. IEEE Conf. Comput. Vis. Pattern Recognit. (CVPR), 2011.",
-    "C. H. Bahnsen and T. B. Moeslund, “Rain removal in traffic surveillance: Does it matter?,” IEEE Trans. Intell. Transp. Syst., 2019, doi: 10.1109/TITS.2018.2872502.",
-    "A. Milan, L. Leal-Taixé, I. Reid, S. Roth, and K. Schindler, “MOT16: A benchmark for multi-object tracking,” arXiv:1603.00831, 2016.",
-    "M. A. Kenk and M. Hassaballah, “DAWN: Vehicle detection in adverse weather nature dataset,” arXiv:2008.05402, 2020.",
-    "C. Sakaridis, D. Dai, and L. Van Gool, “ACDC: The adverse conditions dataset with correspondences for semantic driving scene understanding,” in Proc. IEEE/CVF Int. Conf. Comput. Vis. (ICCV), 2021.",
+    "T.-Y. Lin, M. Maire, S. Belongie, J. Hays, P. Perona, D. Ramanan, P. Dollár and C. L. Zitnick, “Microsoft COCO: "
+    "Common objects in context,” in Proc. ECCV, 2014.",
+    "J. Lin, H. Yin, W. Ping, Y. Lu, P. Molchanov, A. Tao, et al., “VILA: On pre-training for visual language "
+    "models,” in Proc. CVPR, 2024.",
+    "C. H. Bahnsen and T. B. Moeslund, “Rain removal in traffic surveillance: Does it matter?” IEEE Trans. "
+    "Intelligent Transportation Systems, vol. 20, no. 8, pp. 2802–2819, 2019.",
+    "D. Hendrycks and T. Dietterich, “Benchmarking neural network robustness to common corruptions and "
+    "perturbations,” in Proc. ICLR, 2019.",
+    "C. Michaelis, B. Mitzkus, R. Geirhos, E. Rusak, O. Bringmann, A. S. Ecker, M. Bethge and W. Brendel, "
+    "“Benchmarking robustness in object detection: Autonomous driving when winter is coming,” arXiv:1907.07484, 2019.",
+    "C. Guo, G. Pleiss, Y. Sun and K. Q. Weinberger, “On calibration of modern neural networks,” in Proc. ICML, 2017.",
+    "R. H. Byrd, P. Lu, J. Nocedal and C. Zhu, “A limited memory algorithm for bound constrained optimization,” SIAM "
+    "J. Scientific Computing, vol. 16, no. 5, pp. 1190–1208, 1995.",
+    "B. Efron and R. J. Tibshirani, An Introduction to the Bootstrap. Chapman & Hall, 1993.",
+    "B. Jacob, S. Kligys, B. Chen, M. Zhu, M. Tang, A. Howard, H. Adam and D. Kalenichenko, “Quantization and "
+    "training of neural networks for efficient integer-arithmetic-only inference,” in Proc. CVPR, 2018.",
+    "T. Wolf, L. Debut, V. Sanh, J. Chaumond, C. Delangue, A. Moi, et al., “Transformers: State-of-the-art natural "
+    "language processing,” in Proc. EMNLP: System Demonstrations, 2020.",
+    "A. Paszke, S. Gross, F. Massa, A. Lerer, J. Bradbury, G. Chanan, et al., “PyTorch: An imperative style, "
+    "high-performance deep learning library,” in Proc. NeurIPS, 2019.",
+    "Raspberry Pi Ltd., “Raspberry Pi 5 product brief,” 2023. NVIDIA, “Jetson Orin Nano series data sheet,” 2023.",
 ]
 
 
 def ch3():
     chapter(3, "Literature Review")
-    P("Our work draws on several areas: fast object detectors, studies of how detectors behave on corrupted images, ways "
-      "of estimating and calibrating a detector's uncertainty, methods that learn to spot false positives, tracking, "
-      "simple image-quality measures, and datasets recorded in poor conditions. We go through them in that order and "
-      "end the chapter by describing the gap this project tries to fill.")
-    H2("3.1 Real-Time Object Detection at the Edge")
-    P("Real-time detection became practical with single-stage detectors. YOLO [1] predicts boxes and class scores for "
-      "the whole image in one pass instead of first proposing regions. The Ultralytics releases YOLOv8 [2] and YOLO11 [3] "
-      "each come in a “nano” size meant for small devices, and more recent designs such as RT-DETR [4] use transformers "
-      "and do away with non-maximum suppression. We chose YOLO11n and YOLOv8n because these are the sizes most often "
-      "found on cameras, and we treat the detector strictly as a black box.")
-    H2("3.2 Robustness to Image Corruptions")
-    P("Hendrycks and Dietterich [5] built a benchmark of everyday corruptions, including noise, blur, weather effects "
-      "and digital artefacts, each at five strengths, and showed that image classifiers lose much of their accuracy on it. "
-      "Michaelis et al. [6] carried the same idea over to object detection and reported large drops for standard "
-      "detectors. Our synthetic testbed borrows this design, with seeded corruptions at graded strengths, but applies it "
-      "to CCTV video. What these benchmarks do not tell us is whether a filter tuned on synthetic corruptions also helps "
-      "in real weather, and that is one of the questions we test.")
-    H2("3.3 Uncertainty Estimation for Detectors")
-    P("One family of methods estimates uncertainty by running a network several times with small changes, for example "
-      "Monte-Carlo dropout [7] or an ensemble of independently trained models [8]. Miller et al. [9] used dropout "
-      "sampling for detection when unknown objects may appear, and Kendall and Gal [10] separated uncertainty caused by "
-      "the data from uncertainty caused by the model. All of these need several forward passes or several networks, which "
-      "is costly on a camera. A much cheaper signal is the highest softmax probability, which Hendrycks and Gimpel [11] "
-      "proposed as a baseline for spotting misclassified inputs. We take a different route and compute evidence outside "
-      "the network, where it costs very little.")
-    H2("3.4 Confidence Calibration")
-    P("Deep networks tend to be more confident than they should be. Temperature scaling [12] and Platt scaling [14] fix "
-      "this by fitting a single function that maps raw scores to better probabilities. Küppers et al. [13] found that, for "
-      "detectors, how well calibrated a score is also depends on where the box is and how large it is, and they proposed a "
-      "calibration that takes this into account. We use per-class Platt scaling of the detector's confidence as one of "
-      "our baselines.")
-    H2("3.5 Learned Prediction of False Positives")
-    P("MetaDetect [15] is the work closest to ours. It trains a second, small model on descriptions of each box, such as "
-      "its position, size, confidence and statistics of the overlapping candidates that non-maximum suppression removed, "
-      "to predict whether the box is correct. A later version adds statistics collected over video frames. These features "
-      "describe the detector's output rather than the conditions in the image. We implemented a version of MetaDetect "
-      "that works after non-maximum suppression and used it as our strongest baseline. As Chapter 8 shows, it does very "
-      "well inside one dataset and poorly when moved to another.")
-    H2("3.6 Temporal Filtering and Tracking")
-    P("Tracking-by-detection methods such as SORT [16] and ByteTrack [17] link detections from frame to frame using motion "
-      "models and box overlap. Many commercial systems build a simple rule on top of tracking: only alert once an object "
-      "has been tracked for a few frames. We use a small overlap-based tracker to describe each detection's history "
-      "(track age, how often it was seen, how stable its confidence was), and we test the “alert after k frames” rule as "
-      "a baseline.")
-    H2("3.7 No-Reference Image Quality Cues")
-    P("Some image-quality measures need no reference image at all. The variance of the Laplacian is a long-established "
-      "focus measure [18], and Immerkær's method [19] estimates sensor noise with a single convolution. Jumps in "
-      "intensity along 8-pixel block edges reveal compression. These measures are quick to compute and easy to interpret. "
-      "We compute them for each detection and for the whole frame, and, more importantly, we compare them with what is "
-      "normal for that particular camera instead of using raw values.")
-    H2("3.8 Datasets for Surveillance and Adverse Conditions")
-    P("VIRAT [20] offers high-resolution outdoor surveillance video. AAU RainSnow [21] has 22 traffic-camera clips from "
-      "seven intersections, all recorded in rain or snow, with every road user outlined by hand. MOT16 and MOT17 [22] "
-      "provide pedestrian sequences labelled in every frame, some of them at night or from a moving camera. DAWN [23] and "
-      "ACDC [24] contain driving images in bad weather. We used VIRAT for the synthetic experiments and AAU RainSnow and "
-      "MOT17 for the evaluation on real footage.")
-    H2("3.9 Summary and Research Gap")
+    P("This chapter reviews work on small vision-language models, on measuring and reducing object hallucination, and "
+      "on the detectors and datasets that the proposed system builds on. It closes by identifying the gap that VIGIL "
+      "addresses.")
+    H2("3.1 Vision-Language Models and Small Models for the Edge")
+    P("Instruction-tuned VLMs such as LLaVA connect a pretrained image encoder to a large language model through a "
+      "projection layer and are trained to follow visual instructions [8]. These models have billions of parameters. "
+      "Several families target smaller devices: VILA was designed with edge deployment on NVIDIA Jetson in mind [17], "
+      "and SmolVLM reduces the model to 256M–2B parameters by shrinking the language model, compressing visual tokens "
+      "with pixel shuffling and limiting image resolution [1]. These choices make on-device inference possible, but "
+      "they also reduce how much visual detail reaches the language model, which is one reason small models "
+      "hallucinate.")
+    H2("3.2 Measuring Object Hallucination")
+    P("Rohrbach et al. introduced the CHAIR metrics for captioning: CHAIR_i is the fraction of mentioned objects that "
+      "are not in the image, and CHAIR_s the fraction of captions with at least one such object [3]. POPE turned the "
+      "question around and asks the model yes/no questions about objects that are present and about sampled absent "
+      "objects, reporting accuracy, precision, recall and the share of “yes” answers [2]. Later benchmarks extend "
+      "these ideas to attributes and relations (AMBER [12]) and to visual illusions and language-dominated errors "
+      "(HallusionBench [13]). All of them use clean photographs and offline evaluation; none studies traffic cameras, "
+      "bad weather or edge models. We adopt CHAIR and POPE-style probes and apply them to labelled surveillance "
+      "footage under controlled degradations.")
+    H2("3.3 Reducing Hallucination at Decoding Time")
+    P("Visual contrastive decoding (VCD) compares the model's next-token distribution on the real image with that on a "
+      "distorted copy and down-weights tokens that the language prior favours regardless of the image [5]. OPERA "
+      "penalises attention patterns that over-trust a few summary tokens and can roll back the decoder [6]. Both "
+      "reduce hallucination without retraining, but they need access to the decoder, multiply the decoding cost, and "
+      "change what the model says rather than telling the operator which statements to doubt.")
+    H2("3.4 Reducing Hallucination by Training")
+    P("Another line retrains the model with feedback on hallucinated content: LLaVA-RLHF augments reward modelling "
+      "with factual information [10], and RLHF-V collects fine-grained human corrections [9]. These methods improve "
+      "the model itself but need large datasets and compute, must be repeated for every new model, and do not "
+      "guarantee that the remaining errors are visible to the user.")
+    H2("3.5 Post-hoc Detection and Correction")
+    P("Closest to our work are methods that inspect the output after generation. LURE trains a revisor that rewrites "
+      "captions using statistics linked to hallucination such as object co-occurrence, uncertainty and position in "
+      "the sentence [7]. M-HalDetect provides sentence-level hallucination labels and trains reward models to detect "
+      "hallucinated content [11]. Woodpecker extracts the objects in an answer, verifies them with an open-set "
+      "detector (Grounding DINO [14]) and visual question answering, and then corrects the answer with a large "
+      "language model [4]. Woodpecker shows that detector-grounded verification works, but it runs offline on single "
+      "images and relies on large models for verification and correction, which rules it out on an edge board.")
+    H2("3.6 Real-Time Object Detection")
+    P("Single-stage detectors of the YOLO family run in tens of milliseconds on embedded GPUs and CPUs; YOLO11n, the "
+      "nano variant used here, has about 2.6 million parameters and covers the 80 COCO classes [15], [16]. A detector "
+      "is a natural source of independent evidence for a VLM: it is trained only to localise objects, so it has no "
+      "language prior, and it can run on every frame. Open-vocabulary detectors such as Grounding DINO cover more "
+      "classes but are much slower [14].")
+    H2("3.7 Robustness and Adverse-Weather Data")
+    P("Benchmarks of common corruptions show that image classifiers and detectors lose accuracy under noise, blur, "
+      "weather and digital artefacts [19], [20]. The AAU RainSnow dataset provides real traffic-surveillance footage "
+      "recorded in rain and snow at seven Danish intersections, with object annotations and per-camera masks of the "
+      "annotated region [18]. Confidence scores of neural networks are also known to be poorly calibrated [21], which "
+      "anticipates our finding that a VLM's confidence is a poor guide to its own correctness.")
+    H2("3.8 Summary and Research Gap")
+    P("Table 3.1 summarises the most relevant approaches. Existing methods either change the model (training, "
+      "decoding) or verify its output with large models offline. None measures hallucination of edge VLMs on "
+      "surveillance video in bad weather, and none provides a per-claim, explained verdict within an edge real-time "
+      "budget. VIGIL targets this gap.")
     table([
-        ["Approach", "Extra cost at the edge", "Uses image conditions", "Uses time", "Cross-dataset tested", "Limitation"],
-        ["Raise confidence threshold", "none", "no", "no", "—", "removes real objects"],
-        ["Retrain detector [1]–[3]", "retraining per site", "implicitly", "no", "rarely", "needs labels, redeployment"],
-        ["MC dropout / ensembles [7]–[9]", "N forward passes", "implicitly", "no", "rarely", "too expensive at edge"],
-        ["Calibration [12]–[14]", "negligible", "no", "no", "rarely", "same ranking as confidence"],
-        ["MetaDetect [15]", "small", "no", "variant", "no", "learns scene geometry"],
-        ["Track confirmation [16], [17]", "small", "no", "yes", "—", "delays alerts, misses flicker"],
-        ["This project (UAEV)", "≈ 7 ms CPU / frame", "yes, camera-relative", "yes", "yes", "needs labelled sites"],
-    ], [1.6, 1.15, 1.05, 0.7, 0.85, 1.25], "Comparison of approaches to reducing detector false alarms", font_size=9.5)
-    P("Table 3.1 sums up the situation. Existing approaches either change the detector, multiply its running cost, or "
-      "learn only from what the detector outputs. Robustness benchmarks show that detectors degrade on synthetic "
-      "corruptions, but they do not check whether a filter trained on such corruptions helps in real weather. We did not "
-      "find any study that evaluates after-the-fact false-alarm filters on hand-labelled bad-weather CCTV, across sites "
-      "and across datasets, while holding recall fixed. That is the gap this project addresses, and the filter we propose "
-      "was designed with this kind of transfer in mind.")
+        ["Approach", "Idea", "Real time", "Edge", "Uses video", "Per-claim verdict", "No retraining"],
+        ["VCD [5], OPERA [6]", "Modify decoding", "No (2× decode)", "No", "No", "No", "Yes"],
+        ["RLHF-V [9], LLaVA-RLHF [10]", "Retrain with feedback", "–", "No", "No", "No", "No"],
+        ["LURE [7]", "Rewrite caption with a revisor", "No", "No", "No", "Partly", "Yes"],
+        ["Woodpecker [4]", "Detector + LLM verification and correction", "No", "No", "No", "Yes", "Yes"],
+        ["POPE [2], CHAIR [3]", "Benchmarks", "–", "–", "No", "–", "–"],
+        ["VIGIL (this work)", "Detector-grounded checker over a 5-frame window", "Yes (~3 ms)", "Yes", "Yes", "Yes",
+         "Yes"],
+    ], [1.35, 1.65, 0.75, 0.5, 0.6, 0.75, 0.7], "Comparison of related approaches", font_size=8.5)
 
 
 def ch4():
     chapter(4, "Project Requirements Specification")
     H2("4.1 Purpose and Intended Users")
-    P("This chapter sets out what the system has to do. We had three kinds of user in mind: operators in a security or "
-      "traffic control room who receive the alerts, integrators who would install the wrapper next to an existing "
-      "detector, and researchers who want to repeat or extend our experiments.")
+    P("The system checks the object claims of an edge vision-language model watching a traffic camera and tells an "
+      "operator which claims are supported by the scene. Its users are traffic-control operators who read the VLM's "
+      "descriptions and alerts, system integrators who deploy VLMs on edge boards, and researchers who need a "
+      "reproducible measure of edge-VLM hallucination.")
     H2("4.2 Product Perspective")
-    P("VIGIL is a piece of software that sits between an edge detector and whatever system raises alerts. It takes in "
-      "frames and detections and passes the same detections on, each with a trust score, a keep-or-hold decision and a "
-      "reason. For demonstrations, a web service and dashboard put a user interface on top of it, and a separate "
-      "evaluation package reproduces all of the experiments in this report.")
+    P("VIGIL is a software layer that sits beside an existing VLM on the edge device. It does not modify or retrain the "
+      "VLM; it reads the VLM's caption and probe answers, runs its own lightweight detector on the same video, and "
+      "returns a verdict for every claim. A web dashboard shows the stream, the caption with each claimed object "
+      "highlighted, the verdicts and the edge budget.")
     H2("4.3 Functional Requirements")
     table([
-        ["ID", "Requirement"],
-        ["FR1", "Run an unmodified YOLO detector (YOLO11n or YOLOv8n) on each frame of a video file or upload."],
-        ["FR2", "Compute per-frame and per-detection image-quality evidence and maintain a per-camera quality baseline."],
-        ["FR3", "Track detections across frames and compute track statistics (age, hit rate, confidence mean and spread)."],
-        ["FR4", "Score each detection with a trust gate loaded from a JSON file and decide alert or suppress."],
-        ["FR5", "Attach a human-readable reason to every suppressed detection."],
-        ["FR6", "Apply seven reproducible synthetic degradations at five severities for testing."],
-        ["FR7", "Stream side-by-side results (stock detector vs wrapper) to a browser in real time."],
-        ["FR8", "Allow upload of user video clips and selection among trained gates."],
-        ["FR9", "Load human-labelled datasets (MOT, COCO-JSON, YOLO-txt) and evaluate methods on them."],
-        ["FR10", "Present all experiment results (tables and charts) in the dashboard, read from result files."],
-    ], [0.6, 5.7], "Functional requirements")
+        ["ID", "Requirement", "Priority"],
+        ["FR1", "Read video from a file or camera stream and process it at a configurable stride", "High"],
+        ["FR2", "Run an edge VLM to produce a one-sentence caption and yes/no probe answers for a frame", "High"],
+        ["FR3", "Extract object claims from the caption, handling plurals, synonyms and negation", "High"],
+        ["FR4", "Run an object detector on every processed frame and keep a 5-frame evidence window", "High"],
+        ["FR5", "Score every claim and label it grounded, unconfirmed or hallucination, with a reason", "High"],
+        ["FR6", "Run the VLM asynchronously so that the detector path keeps the camera frame rate", "High"],
+        ["FR7", "Stream frames, detections, captions and verdicts to a browser dashboard", "Medium"],
+        ["FR8", "Apply optional degradations (rain, fog, low light, noise, blur, compression) for testing", "Medium"],
+        ["FR9", "Benchmark hallucination on a labelled dataset and train the checker from it", "High"],
+        ["FR10", "Profile memory and latency for edge-board configurations", "Medium"],
+    ], [0.6, 4.9, 0.8], "Functional requirements", font_size=9.5)
     H2("4.4 Non-Functional Requirements")
     table([
-        ["Category", "Requirement", "How verified"],
-        ["Performance", "Wrapper overhead ≤ 10 ms per frame on a laptop CPU", f"Measured: {LAT['Wrapper: quality + temporal features']:.1f} ms"],
-        ["Effectiveness", "Fewer false alarms than stock YOLO at no loss of recall on unseen sites", "Chapter 8"],
-        ["Robustness", "Never substantially worse than the baseline on an unseen dataset", "Cross-dataset tests"],
-        ["Explainability", "Every suppression carries a reason", "Unit test and UI"],
-        ["Reproducibility", "Every number regenerated from one command per stage; fixed seeds", "Appendix B"],
-        ["Security", "No path traversal; uploads validated by type and decoding", "API tests"],
-        ["Maintainability", "Modular package with automated tests", "41 tests pass"],
-        ["Portability", "CPU fallback; CUDA or Apple MPS when available", "Device auto-selection"],
-    ], [1.3, 3.3, 1.7], "Non-functional requirements")
+        ["ID", "Category", "Requirement"],
+        ["NFR1", "Performance", "Detector + checker under 100 ms per frame (10 fps) on the target boards"],
+        ["NFR2", "Performance", "Checker under 10 ms per VLM answer"],
+        ["NFR3", "Memory", "VLM + detector + checker within board RAM after a 1.5 GB operating-system reserve"],
+        ["NFR4", "Explainability", "Every flagged claim carries a human-readable reason"],
+        ["NFR5", "Generalisation", "Evaluated on intersections not used for training"],
+        ["NFR6", "Reliability", "Keep about 95% of true claims at the default threshold"],
+        ["NFR7", "Portability", "Model-agnostic: works with any VLM that returns text and yes/no probabilities"],
+        ["NFR8", "Reproducibility", "Seeded degradations; every result regenerated by a single command"],
+        ["NFR9", "Security", "Only whitelisted video paths and file types are served or accepted"],
+    ], [0.6, 1.3, 4.4], "Non-functional requirements", font_size=9.5)
     H2("4.5 Hardware and Software Requirements")
     table([
-        ["Item", "Specification used"],
-        ["Hardware", "Apple M3 laptop (MPS GPU for the detector, CPU for the wrapper); any x86/ARM machine with ≥ 8 GB RAM"],
-        ["Operating system", "macOS (tested); Linux and Windows supported by the Python stack"],
-        ["Language / runtime", "Python 3.12; Node.js 22 for building the web UI"],
-        ["Deep learning", "PyTorch 2.10, Ultralytics 8.4 (YOLO11n, YOLOv8n, YOLO11x for pseudo-labels)"],
-        ["Vision and numerics", "OpenCV, NumPy, SciPy, scikit-learn, pandas"],
-        ["Service and UI", "FastAPI, Uvicorn, React 18, Vite, Tailwind CSS, Recharts"],
-        ["Testing", "pytest, FastAPI TestClient"],
-    ], [1.6, 4.7], "Hardware and software requirements")
+        ["Item", "Development", "Target edge boards"],
+        ["Processor", "Apple M3 (8-core CPU, 10-core GPU)", "Raspberry Pi 5: 4× Cortex-A76; Jetson Orin Nano: 6× "
+                                                             "Cortex-A78AE + 1024-core Ampere GPU"],
+        ["Memory", "8 GB unified", "4–8 GB"],
+        ["Storage", "~3 GB for models and data", "~2 GB for models"],
+        ["Operating system", "macOS 15", "Raspberry Pi OS / JetPack (Linux)"],
+        ["Software", "Python 3.12, PyTorch 2, Transformers 5, Ultralytics, OpenCV, SciPy, scikit-learn, FastAPI, "
+                     "React", "same Python stack"],
+    ], [1.2, 2.4, 2.7], "Hardware and software requirements", font_size=9.5)
     H2("4.6 Data Requirements")
     table([
-        ["Dataset", "Content", "Labels", "Use in project", "Licence"],
-        ["VIRAT Ground", "3 outdoor CCTV videos (1080p, parking lots)", "Pseudo-labels from YOLO11x on clean frames", "Synthetic degradation study", "Research use"],
-        ["AAU RainSnow", "22 clips, 7 intersections, rain/snow, 640×480", "Human instance labels of road users (2,198 frames)", "Real-weather evaluation", "CC BY 4.0"],
-        ["MOT17Det (train)", "7 street sequences incl. night, moving cameras", "Human pedestrian boxes", "Second real dataset", "Research use"],
-    ], [1.1, 1.6, 1.6, 1.15, 0.85], "Datasets used", font_size=9.5)
+        ["Data", "Use", "Details"],
+        ["AAU RainSnow", "Benchmark and checker training", "22 clips, 7 intersections, rain and snow, day and night; "
+                                                            "COCO-style labels; region masks"],
+        ["AAU source videos", "Evidence window", "Previous frames for the 5-frame detector window"],
+        ["SmolVLM-256M / 500M", "Edge VLMs", "Hugging Face weights, Apache-2.0"],
+        ["YOLO11n", "Evidence detector", "COCO-pretrained weights"],
+    ], [1.5, 1.7, 3.1], "Data and model requirements", font_size=9.5)
     H2("4.7 Constraints, Assumptions and Risks")
-    P("We had no embedded board, so latency was measured on a laptop. Publicly available bad-weather CCTV with human "
-      "labels is scarce; a promising third dataset, TSBOW, requires a formal access request that we have not yet "
-      "completed.")
-    P("The largest technical risk was that a gate trained on one type of camera would not work on another. We tried to "
-      "reduce it in three ways: by measuring quality relative to each camera's own baseline, by restricting the signs "
-      "of the gate's weights, and by testing directly on a different dataset. A second risk was that a dataset's "
-      "labelling conventions, such as classes or image regions that are simply not labelled, would make correct "
-      "detections look like false alarms. Section 6.6 explains how we deal with this using ignore regions, "
-      "region-of-interest masks and class-aware matching.")
+    bullets([
+        "**Constraint:** no physical edge board was available, so board latencies are emulated.",
+        "**Constraint:** the dataset labels only road users, which bounds the classes that can be scored.",
+        "**Risk:** the detector also degrades in bad weather; mitigated by the temporal window and by reporting the "
+        "failure cases explicitly.",
+        "**Risk:** overfitting the checker to one site; mitigated by leave-one-intersection-out evaluation.",
+    ])
 
 
 def ch5():
     chapter(5, "System Design")
     H2("5.1 High-Level Design")
-    P("The overall structure is shown in Figure 5.1. Frames come from a camera at about 10 frames per second and go "
-      "through the detector unchanged. For each detection, an evidence extractor works out image-quality, "
-      "camera-baseline, tracking and box cues, and the trust gate turns these into a score and a decision. Decisions go "
-      "to the alert manager. For the demonstration they are also sent to a FastAPI service that streams them to a React "
-      "dashboard. Because the gate is just a small JSON file, a different gate can be swapped in without touching the code.")
-    figure(FIG / "fig5_1_hld.png", "High-level architecture of the VIGIL system", 6.3)
+    P("Figure 5.1 shows the architecture. A camera stream feeds two paths. The fast path runs YOLO11n on every "
+      "processed frame and keeps the detections of the last five frames. The slow path sends the newest frame to an "
+      "edge VLM running in a background worker, which returns a caption and probe answers. When the VLM answers, its "
+      "claims are extracted and passed to the checker together with the current evidence window, and each claim "
+      "receives one of three verdicts.")
+    figure(FIGL / "architecture.png", "High-level architecture of VIGIL", 4.6)
     H3("5.1.1 Design Principles")
-    P("A few principles guided the design. We never modify the detector, so a certified or vendor-supplied model stays "
-      "exactly as it was. All the evidence comes from classical image statistics and a light tracker that run on the CPU "
-      "in a few milliseconds. The gate is a linear model over named cues, which makes it possible to give a reason for "
-      "every suppression. Physical knowledge is built in as sign constraints, so that worse image quality can only lower "
-      "trust. Lastly, the same feature code is used by the experiments, by the evaluator and by the live application, so "
-      "what we measure is exactly what we deploy.")
-    H2("5.2 Data Flow")
-    P("Figure 5.2 follows a single frame. The detector runs with a low confidence floor of 0.10, rather than the usual "
-      "0.25, so that the gate also has the chance to keep reasonably confident real objects that the default threshold "
-      "would discard. Four groups of evidence are computed and joined into a vector of 30 values, which is standardised, "
-      "clipped to ±3 standard deviations and passed to the gate.")
-    figure(FIG / "fig5_2_dataflow.png", "Per-frame data flow from detector output to decision", 6.3)
+    bullets([
+        "**Independent evidence.** The verdict relies on a model with no language prior; the VLM's own confidence is "
+        "only one input and may only raise trust.",
+        "**Never block the camera.** The VLM is slow, so it runs asynchronously; the per-frame path contains only the "
+        "detector and bookkeeping.",
+        "**Explain every verdict.** The checker reports the evidence that pulled its score down.",
+        "**Plug-in.** Any VLM that returns text and yes/no probabilities can be checked without retraining.",
+    ])
+    H2("5.2 Real-Time Data Flow")
+    P("Figure 5.2 shows the timing. The detector processes every frame within about 20–45 ms. A VLM job (caption plus "
+      "ten probes) takes seconds, so by the time it finishes the camera has moved on by several frames. The checker "
+      "therefore evaluates the claims against the evidence window ending at the latest frame, and the interface "
+      "states how many frames old each VLM answer is. Pooling the detector over the window lets a briefly occluded "
+      "or rain-hidden object still count as evidence.")
+    figure(FIGL / "timeline.png", "Asynchronous timing: detector on every frame, VLM jobs in the background, checker on "
+                                  "each VLM answer", 6.4)
     H2("5.3 Low-Level Design")
     H3("5.3.1 Module Decomposition")
-    P("Table 5.1 lists the modules of the uaev package and what each one is responsible for.")
     table([
-        ["Module (uaev/)", "Responsibility"],
-        ["degrade.py", "Seven seeded corruptions × five severities"],
-        ["quality.py", "Frame and crop quality: Laplacian variance, Immerkær noise, brightness, contrast, blockiness"],
-        ["features.py", "Per-detection feature vector, feature sets, human-readable cue names"],
-        ["temporal.py / tracking.py", "Persistence over recent frames; IoU tracker with track statistics"],
-        ["stream.py", "StreamState: per-camera evidence including the rolling camera baseline and box-context cues"],
-        ["gate.py", "Rule gate, unconstrained and sign-constrained logistic gates; JSON save/load; explanations"],
-        ["detector.py / wrapper.py", "YOLO wrapper; UncertaintyAwareDetector, the deployable per-frame API"],
-        ["degrade/extract/evaluate.py", "Synthetic study: pseudo-labelling, extraction, leave-one-video-out evaluation"],
-        ["datasets.py / real_eval.py", "Human-label loaders (MOT, COCO, YOLO), ROI masks, false-alarm typing"],
-        ["real_study.py / paper_study.py", "Real-footage studies, baselines, ablations, cross-dataset evaluation, figures"],
-        ["api.py", "FastAPI service: streaming, uploads, results, gate selection; serves the built UI"],
-    ], [2.2, 4.1], "Modules and their responsibilities")
-    H3("5.3.2 Class Design")
-    P("The main classes appear in Figure 5.3. An UncertaintyAwareDetector holds a detector, a gate and a StreamState. "
-      "The StreamState keeps everything that belongs to one camera, namely the recent persistence history, the open "
-      "tracks and the quality baseline, so that several camera streams never interfere with each other. The LearnedGate "
-      "stores the standardisation statistics, the weights and the threshold, and it is also the class that produces "
-      "explanations.")
-    figure(FIG / "fig5_3_classes.png", "Class diagram of the core package", 6.3)
+        ["Module", "Responsibility", "Key items"],
+        ["uaev/lvlm/vlm.py", "Load and run the edge VLM", "EdgeVLM.caption(), EdgeVLM.probe(), CAPTION_PROMPT, "
+                                                         "PROBE_PROMPT"],
+        ["uaev/lvlm/claims.py", "Turn text into object claims", "LEXICON, extract_claims(), asserted_objects()"],
+        ["uaev/lvlm/checker.py", "Evidence features, trained scorer, verdicts", "detector_evidence(), ClaimVerifier, "
+                                                                            "HallucinationChecker, Verdict"],
+        ["uaev/lvlm/live.py", "Real-time stream service", "window_evidence(), analyse(), /api/lvlm/stream"],
+        ["uaev/lvlm/bench.py", "Benchmark, evidence window, report", "aau_frames(), run(), window_pass(), "
+                                                                     "evaluate_model()"],
+        ["uaev/lvlm/edge.py", "Edge-board profiles", "PROFILES, run_profile()"],
+        ["uaev/detector.py, degrade.py", "YOLO wrapper, seeded degradations", "YoloDetector, apply_corruption()"],
+        ["ui/src/pages/LvlmChecker.tsx", "Dashboard page", "video canvas, caption highlighting, verdict list"],
+    ], [1.9, 1.9, 2.5], "Modules of the system", font_size=9)
+    H3("5.3.2 Core Data Structures")
+    table([
+        ["Structure", "Fields", "Meaning"],
+        ["Claim", "obj, word, span, negated", "One object mention in a caption"],
+        ["ClaimVerifier", "features, mean, std, coef, intercept, threshold", "Trained scorer, saved as JSON per model"],
+        ["Verdict", "obj, source, p_yes, p_real, hallucination, reason, evidence", "Decision for one claim"],
+        ["BenchFrame", "key, clip, site, image, present, unjudgeable", "Masked AAU frame with its truth"],
+    ], [1.3, 2.5, 2.5], "Core data structures", font_size=9.5)
     H3("5.3.3 Evidence Features")
-    P("Table 5.2 groups the 30 evidence values and shows which ones carry a sign constraint.")
+    P("Table 5.3 lists the features computed for every claim. The detector features are taken as the maximum over the "
+      "five-frame window.")
     table([
-        ["Group", "Features", "Sign constraint"],
-        ["Detector", "confidence", "≥ 0"],
-        ["Within-frame quality", "crop sharpness, edge density, under/over-exposure, crop vs frame sharpness, noise, contrast, brightness", "sharpness ≥ 0; noise, exposure ≤ 0"],
-        ["Camera-relative quality", "frame sharpness, noise, brightness, contrast, blockiness minus 30 s median", "sharpness, contrast ≥ 0; noise, blockiness ≤ 0"],
-        ["Temporal", "persistence, persistence IoU, track age, hit rate, confidence mean, confidence std", "≥ 0 except confidence std ≤ 0"],
-        ["Box context", "aspect ratio, normalised position and size, max overlap, number of overlapping boxes", "free"],
-    ], [1.5, 3.3, 1.5], "Evidence features used by the proposed gate", font_size=9.5)
+        ["Feature", "Definition", "Sign constraint"],
+        ["vlm_logit", "log-odds of the VLM's P(yes) (1.0 for a caption mention)", "≥ 0"],
+        ["det_max", "highest detector confidence for the claimed class", "≥ 0"],
+        ["det_count", "log(1 + number of boxes of the class with confidence ≥ 0.25)", "≥ 0"],
+        ["det_sum", "sum of confidences of boxes of the class", "≥ 0"],
+        ["det_other_vehicle", "highest confidence of a different vehicle class (car/truck/bus/motorcycle)", "free"],
+    ], [1.4, 3.8, 1.1], "Evidence features used by the deployed checker", font_size=9.5)
     H3("5.3.4 Service Interface")
     table([
         ["Endpoint", "Method", "Purpose"],
-        ["/api/health", "GET", "Model, device and available gates"],
-        ["/api/videos", "GET / POST", "List clips (including datasets) / upload a clip"],
-        ["/api/stream", "GET (SSE)", "Process a clip and stream per-frame results"],
-        ["/api/analyze-image", "POST", "Score a single uploaded image"],
-        ["/api/gates, /api/gate", "GET", "Available gates; weights of one gate"],
-        ["/api/results, /api/results/real, /study, /paper", "GET", "Experiment outputs for the dashboard"],
-    ], [2.6, 1.0, 2.7], "REST and streaming endpoints", font_size=9.5)
-    P("Each message on the stream carries the frame as a JPEG image, the alerts the stock detector would raise, the "
-      "wrapper's decisions with their trust scores and reasons, the frame-quality values, the time taken by each stage "
-      "and running totals.")
+        ["/api/lvlm/models", "GET", "Available VLMs, whether a trained checker exists, edge profiles"],
+        ["/api/lvlm/results", "GET", "Benchmark results and edge profiles as JSON"],
+        ["/api/lvlm/stream", "GET (SSE)", "Live stream: frames, detections, VLM answers and verdicts. Parameters: "
+                                          "video, model, corruption, severity, start, frames, stride"],
+        ["/api/videos", "GET / POST", "List or upload clips"],
+        ["/api/health", "GET", "Service status and detector device"],
+    ], [1.6, 1.0, 3.7], "Service endpoints", font_size=9.5)
     H2("5.4 Detailed Design")
     H3("5.4.1 Deployment")
-    figure(FIG / "fig5_4_deployment.png", "Deployment of the demonstration application", 6.3)
-    P("All streams share one copy of the detector, protected by a lock, while each stream gets its own StreamState. This "
-      "way several people can watch the demo at once without affecting each other's results. The compiled React "
-      "application is served by the same FastAPI process, so a single command starts the whole system.")
+    figure(FIGL / "deployment.png", "Deployment on an edge device with a browser dashboard", 6.3)
+    P("All models run on the edge device. The FastAPI service streams JSON messages to the browser with server-sent "
+      "events; a single lock serialises VLM calls so that two viewers cannot overload the device.")
     H3("5.4.2 Error Handling and Security")
-    P("Video names supplied by the browser are only resolved inside the data directory, and any path that tries to step "
-      "outside it is rejected; this is covered by a test. Uploaded files must have a video extension and must actually "
-      "decode as video, otherwise they are deleted. If a model or gate file is missing, the system reports an error "
-      "instead of quietly falling back to fake output, which was one of the problems we found in the Review-2 code. "
-      "Degenerate boxes and empty frames are handled explicitly in the quality and labelling code, and these cases are "
-      "tested as well.")
+    bullets([
+        "Video paths are resolved against a whitelist of data folders; anything else returns HTTP 404.",
+        "Uploads are restricted to video types and must decode, otherwise HTTP 400.",
+        "If the VLM libraries or checker weights are missing, the VLM tab is disabled and the rest of the service "
+        "keeps working.",
+        "A VLM failure on one frame is reported in the stream and the next frame is processed normally.",
+    ])
     H3("5.4.3 User Interface")
-    P("The dashboard has three pages. The Live demo page shows the stock detector and the wrapper side by side, together "
-      "with alert counters, latency, frame-quality meters, a breakdown of suppression reasons and a table of decisions. "
-      "The Results page brings together the synthetic, real-footage and publication-study results. The How it works page "
-      "summarises the pipeline, the evaluation protocol, the findings and the commands for reproducing them. Screenshots "
-      "are in Chapter 7.")
+    P("The dashboard lets the user choose a clip, a VLM size and an optional degradation. It shows the frame with the "
+      "detector boxes, the VLM caption with claimed objects coloured by verdict (green grounded, amber unconfirmed, "
+      "red hallucination), a verdict list with the VLM's confidence, the checker's probability and the reason, running "
+      "counts, an alert log and the edge budget.")
     H2("5.5 Design Alternatives Considered")
-    P("Before settling on this design we considered several other options. Table 5.4 lists them with the reason each "
-      "was set aside.")
     table([
         ["Alternative", "Why it was not chosen"],
-        ["Retrain the detector per site", "Needs labelled data and redeployment for every camera; changes a certified model"],
-        ["MC dropout or ensembles", "Several forward passes multiply edge cost; no dropout in YOLO at inference"],
-        ["Vision-language verification", "Hundreds of milliseconds per frame; not real time on edge hardware"],
-        ["Hand-written quality rules", "Tested: best fitted strength was zero (Chapter 8)"],
-        ["Gradient-boosted gate", "Higher in-dataset gains but loses recall and transfers worst (Chapter 8)"],
-    ], [2.2, 4.1], "Design alternatives")
+        ["Trust the VLM's own confidence", "Measured AUROC below 0.5: confidence is highest on hallucinations"],
+        ["Ask the VLM to verify itself", "Same priors produce the same errors; doubles VLM time"],
+        ["Open-vocabulary detector (Grounding DINO)", "Too slow for every frame on edge hardware"],
+        ["Contrastive decoding (VCD)", "Needs decoder access and doubles generation cost; gives no per-claim verdict"],
+        ["Single-frame evidence", "Measured lower AUROC than the 5-frame window"],
+        ["Unconstrained classifier", "Could learn that a stronger detection lowers trust; harder to explain"],
+    ], [2.2, 4.1], "Design alternatives", font_size=9.5)
 
 
 def ch6():
     chapter(6, "Proposed Methodology")
     H2("6.1 Overview")
-    P("Our method has four parts. We first built a testbed of synthetic degradations to see how the detector fails. We "
-      "then defined cheap pieces of evidence that can be computed for every detection. Third, we trained a trust gate "
-      "with physical constraints and chose its operating point on training data. Finally, we evaluated everything on "
-      "real footage labelled by people, paying particular attention to how well results carry over to new sites and "
-      "datasets.")
-    H2("6.2 Synthetic Degradation Testbed")
-    P("We apply seven kinds of corruption to CCTV frames at five strengths. The random parts of each corruption are "
-      "seeded from the video name, frame number and corruption type, so running an experiment twice gives exactly the "
-      "same images. Figure 6.1 shows all seven at strength 3, and Table 6.1 gives the parameters.")
-    figure(FIG / "fig6_1_corruptions.png", "The seven synthetic corruptions at severity 3 on a VIRAT frame", 6.3)
-    table([
-        ["Corruption", "Model", "Severity 1 → 5"],
-        ["Low light", "gamma crush, exposure gain, shot + read noise", "gain 0.55 → 0.11, σ 3 → 13"],
-        ["Sensor noise", "additive Gaussian noise", "σ 8 → 52 grey levels"],
-        ["Motion blur", "linear kernel at random angle", "length 7 → 35 px"],
-        ["Defocus", "disk kernel", "radius 2 → 9 px"],
-        ["Compression", "JPEG re-encoding", "quality 30 → 5"],
-        ["Rain", "random streaks, darkening, lens softening", "density 0.08% → 0.6% of pixels"],
-        ["Fog", "transmission blend with airlight and spatial variation", "transmission 0.75 → 0.26"],
-    ], [1.3, 3.0, 2.0], "Corruption models and parameters")
-    H2("6.3 Evidence")
-    H3("6.3.1 Image Quality")
-    P("For sharpness we use the variance of the Laplacian of the grey-level image [18]. We compute it on the detection's "
-      "crop after resizing it to 64×64 pixels, so that large and small objects can be compared fairly:")
-    equation("Q_sharp(I) = Var(∇²I)")
-    P("Noise is estimated with Immerkær's operator [19]. Here N is the 3×3 mask [1 −2 1; −2 4 −2; 1 −2 1], and W and H "
-      "are the width and height of the image:")
-    equation("σ_n = √(π/2) · (1 / (6(W−2)(H−2))) · Σ |I ∗ N|")
-    P("To detect compression we measure blockiness: the average intensity jump across the borders of 8×8 blocks, divided "
-      "by the average jump inside blocks. A value close to 1 means there are no visible block artefacts. We also record "
-      "mean brightness, contrast (the standard deviation of intensity) and the share of pixels that are nearly black or "
-      "nearly white.")
-    H3("6.3.2 Camera-Relative and Within-Frame Evidence")
-    P("Raw quality values depend heavily on the camera model, which is one reason absolute cues transferred so poorly in "
-      "our early tests. We therefore also express every frame-level quality value q relative to the median of the same "
-      "value over that camera's last 300 frames, which is 30 seconds at 10 frames per second:")
-    equation("q_cam(t) = q(t) − median{ q(t−299), …, q(t) }")
-    P("Detection-level cues are treated the same way relative to their own frame. For example, we use crop noise minus "
-      "frame noise. An object that is noticeably blurrier or noisier than the rest of the image then stands out no matter "
-      "which camera recorded it.")
-    H3("6.3.3 Temporal Evidence")
-    P("A small tracker links boxes of the same class from one frame to the next, matching pairs greedily in order of "
-      "overlap as long as the IoU is at least 0.3. A track survives up to two frames without a match. For each detection "
-      "the tracker reports the track's age (capped at 8 frames), its hit rate (the share of frames in which it was "
-      "actually detected) and the mean and spread of its confidence. Separately, a persistence score counts in how many "
-      "of the previous four frames an overlapping box of the same class was present.")
-    H3("6.3.4 Box-Context Evidence")
-    P("Following MetaDetect [15], we also describe the box itself: its position and size relative to the frame, how much "
-      "it overlaps other detections, and how many detections overlap it. Unlike the cues above, these describe the "
-      "detector's output rather than the image.")
-    H2("6.4 Physics-Constrained Trust Gate")
-    P("Let z be the evidence vector after standardisation, clipped to ±3 so that one extreme value cannot dominate when "
-      "the camera sees something unusual. The trust score is a logistic function of z:")
-    equation("t = σ(w · clip(z, −3, 3) + b),   σ(u) = 1 / (1 + e^(−u))")
-    P("We learn the weights by minimising the usual regularised logistic loss, but with limits on their signs. More "
-      "sharpness, a longer track or a higher confidence may only increase trust, so their weights must be at least zero "
-      "(the set K₊). More noise, stronger compression artefacts or a less stable confidence may only decrease trust, so "
-      "their weights must be at most zero (the set K₋):")
-    equation("min_{w,b}  Σ_i log(1 + e^(−y_i (w·z_i + b))) + ‖w‖² / (2C)")
-    equation("subject to   w_k ≥ 0 for k ∈ K₊,   w_k ≤ 0 for k ∈ K₋")
-    P("We solve this with L-BFGS-B, a quasi-Newton optimiser that supports simple bounds on each variable. We only added "
-      "the constraints after seeing what the unconstrained model did: from the training mix it learned that a noisy frame "
-      "is a sign of a trustworthy detection, and on a noise level it had not seen during training it doubled the number "
-      "of false alarms (Section 8.2.3). When a detection is held back, the cue with the most negative contribution "
-      "w_k·z_k is reported as the reason.")
-    H2("6.5 Operating Point")
-    P("Because labels are not available after deployment, the threshold τ has to be fixed using training data. We set it "
-      "so that, on the training data, the gate keeps the same share r of real detections that the stock detector keeps "
-      "at its default threshold:")
-    equation("τ = quantile_{1−r}{ t_i : y_i = 1, i ∈ training },   r = P(s ≥ 0.25 | y = 1)")
-    P("A flexible model scores its own training examples too optimistically, so for the publication study we compute τ "
-      "from out-of-fold scores within the training sites instead.")
-    H2("6.6 Ground Truth and Labelling")
-    P("**Synthetic study.** Here we had no human labels, so we used YOLO11x, a much larger detector, on the clean frame "
-      "at 1280 pixels as a reference. Its boxes with confidence of at least 0.40 count as objects, and boxes between 0.15 "
-      "and 0.40 are treated as uncertain and ignored. A detection on the degraded frame is a true positive if it overlaps "
-      "an object of the same class with an IoU of at least 0.5, matching the most confident detections first.")
-    P("**AAU RainSnow.** This dataset is labelled by people, but it needed some care. It contains 1,503 placeholder boxes "
-      "with coordinates [1000, 1000, −1000, −1000], which we remove. It also labels only road users inside a marked area "
-      "of each clip, so we apply each clip's region mask; a parked car outside that area is real, and counting it as a "
-      "false alarm would be unfair. Each labelled frame is scored only after the wrapper has processed the four "
-      "preceding video frames at 10 frames per second, so that the tracking evidence has a real history to work with.")
-    P("**MOT17.** We use the human pedestrian boxes and, as in the official evaluation, treat static people, distractors "
-      "and heavily occluded pedestrians as regions to ignore. Sequences are sampled at about 10 frames per second.")
-    P("Detections of classes a dataset does not label at all, such as a bench in a road-user dataset, are ignored. "
-      "Detections of classes that cannot appear in a road scene, such as a boat, train, aeroplane or animal, are counted "
-      "and reported separately. Since many alerting rules do not care whether a vehicle is a car, a bus or a truck, we "
-      "also run a second evaluation in which car, bus and truck are merged, and bicycle and motorcycle are merged.")
-    P("Finally, to understand what kind of mistakes remain, we sort every false alarm into one of four types: a "
-      "duplicate (it overlaps an object that another box already matched), a wrong class (IoU of at least 0.5 with an "
-      "object of a different class), a badly placed box (IoU between 0.1 and 0.5) or background (IoU below 0.1).")
+    P("The method has four parts: (1) obtain object claims from an edge VLM, (2) collect independent evidence for each "
+      "claimed object from a real-time detector, (3) score each claim with a small model trained on human labels, and "
+      "(4) evaluate the whole pipeline on labelled traffic footage under controlled degradations and on emulated edge "
+      "hardware.")
+    H2("6.2 Edge VLM and Prompting")
+    P("We use SmolVLM-256M-Instruct and SmolVLM-500M-Instruct [1] through the Hugging Face Transformers library [25]. "
+      "To keep inference within an edge budget the image is resized so that its longest side is 512 pixels and image "
+      "splitting into tiles is disabled; with tiling the model received several hundred extra tokens and sometimes "
+      "described the tiles as separate pictures. Two prompts are used:")
+    bullets([
+        "**Caption:** “Describe this traffic camera image in one sentence. Mention the objects you can see.” "
+        "(greedy decoding, at most 48 new tokens).",
+        "**Probe:** “Is there a {object} in the image? Answer yes or no.” for ten objects: the six road classes and "
+        "four impossible objects.",
+    ])
+    P("For a probe we do not parse generated text. We take the softmax of the first answer token restricted to the "
+      "tokens for “Yes” and “No”, which gives a probability P(yes) in one forward pass. Probes for one frame are "
+      "batched with left padding.")
+    H2("6.3 Claim Extraction")
+    P("Captions are converted into claims by a lexicon that maps words to canonical classes, for example “pedestrian”, "
+      "“woman” and “cyclist” to person, and “lorry” and “pickup” to truck. Plurals are handled by stripping “s” or "
+      "“es”. A mention is negated when a negation word (“no”, “without”, “none”, …) occurs among the three preceding "
+      "words in the same clause, so “an empty street with no cars” produces no car claim. Phrases such as “traffic "
+      "light” and “traffic camera” are excluded, because they are not vehicle claims. A probe produces a claim when "
+      "P(yes) ≥ 0.5.")
+    P("The four impossible objects act as a built-in control: any claim of a boat, train, airplane or horse at these "
+      "road intersections is a hallucination by construction.")
+    H2("6.4 Detector Evidence over a Temporal Window")
+    P("YOLO11n [15] runs on every processed frame at 640 pixels with a confidence floor of 0.10. For a claimed class o, "
+      "the evidence features of Table 5.3 are computed for each frame and the element-wise maximum over the last "
+      "W = 5 processed frames (stride 3, i.e. about 1.5 s of video) is used:")
+    equation("e_k(t, o) = max_{t−W < u ≤ t} f_k(D(I_u), o)")
+    P("A generic “vehicle” claim uses all vehicle classes. The confusable-class feature records whether the detector "
+      "sees a different vehicle class, so that “truck” claims on a car can be explained.")
+    H2("6.5 Sign-Constrained Checker")
+    P("The checker is a logistic regression on standardised and clipped features (Equation 2.1). Its weights are "
+      "estimated by minimising the regularised log-loss")
+    equation("L(w, b) = Σᵢ [ log(1 + e^{zᵢ}) − yᵢ zᵢ ] + ‖w‖² / (2C),   zᵢ = wᵀxᵢ + b")
+    P("with L-BFGS-B [22] subject to w_k ≥ 0 for the VLM log-odds and the three detector-strength features. The "
+      "constraint encodes the physical meaning of the evidence: a stronger detection or a more confident VLM may never "
+      "lower the probability that an object is present. The free weight on the confusable-class feature may be "
+      "negative. The threshold τ is the 5th percentile of scores of true claims in the training data, so that 95% of "
+      "true claims are kept.")
+    P("A claim with s ≥ τ and detector support (det_max ≥ 0.10) is **grounded**; one with s ≥ τ but no detector "
+      "support is **unconfirmed** (not contradicted, but not confirmed either); one with s < τ is a "
+      "**hallucination**. The reason given for a hallucination is “no {object} found by the detector” when the "
+      "detector is silent, “the detector sees a different vehicle class” when the confusable feature fires, and "
+      "otherwise the feature whose weighted contribution is lowest.")
+    H2("6.6 Dataset and Ground Truth")
+    P("We use AAU RainSnow [18], which provides traffic-surveillance clips from seven intersections in Aalborg, "
+      "recorded in rain and snow by day and night, with COCO-style labels. Five frames are sampled evenly from each of "
+      "the 22 clips, giving 110 frames. Each frame is masked to the clip's annotated region, so that an object outside "
+      "the region cannot be mistaken for a hallucination, and a class with an ignore region inside the mask is treated "
+      "as unjudgeable for that frame. A claim is true if the class is labelled inside the mask, and false otherwise.")
+    P("Each frame is evaluated under seven conditions (Figure 6.1): clean, synthetic rain at severities 1, 3 and 5, fog "
+      "3, low light 3 and Gaussian noise 3, added on top of the real weather with a fixed seed per frame and condition. "
+      "The region outside the mask is kept black after degradation. This gives 770 cases per model.")
+    figure(FIGL / "conditions.jpg", "One masked AAU RainSnow frame under the seven benchmark conditions", 6.4)
     H2("6.7 Evaluation Protocol and Metrics")
-    figure(FIG / "fig6_2_protocol.png", "Evaluation protocol", 6.3)
-    P("For each method we report precision, recall and false alarms per frame at that method's own threshold. Changes "
-      "are given relative to a confidence threshold that was tuned on the same training data with the same rule, and the "
-      "95% confidence intervals come from bootstrap resampling of clips (for AAU) or of 3-second blocks (for MOT17).")
-    P("There is one subtlety. In leave-one-site-out testing, scores for different held-out sites come from different "
-      "trained models, so they are not on a common scale and should not be pooled. We therefore make threshold-free "
-      "comparisons inside each held-out site: the area under the ROC curve (AUROC) is averaged over sites, and for the "
-      "“false alarms at equal true positives” measure we first match the baseline's number of true positives within each "
-      "site and then count false positives. Calibration is measured with the expected calibration error (ECE) over ten bins.")
-    H2("6.8 Baselines")
-    P("We compare against four baselines. The simplest is the stock detector at confidence 0.25, together with a "
-      "confidence threshold tuned using the same rule as our gates. The second is per-class calibrated confidence, which "
-      "applies Platt scaling [14] to the logit of the confidence separately for each class. The third is track "
-      "confirmation, which only raises an alert once an object has been tracked for k frames; k (from 1 to 4) and the "
-      "threshold are chosen on training data. The fourth and strongest is a MetaDetect-style meta-classifier [15]: "
-      "gradient-boosted trees over box geometry, overlap with neighbouring boxes and confidence statistics over time. "
-      "Ultralytics does not expose the detector's candidates before non-maximum suppression, so our version uses only "
-      "the boxes that remain afterwards.")
+    bullets([
+        "**POPE-style probes [2]:** hallucination rate (share of “yes” answers to absent road objects), “yes” rate on "
+        "impossible objects, recall on present objects, and yes-ratio.",
+        "**CHAIR [3]:** CHAIR_i (share of caption object mentions that are false) and CHAIR_s (share of captions that "
+        "mention at least one object and contain at least one false one).",
+        "**Checker quality:** AUROC for separating true claims from hallucinations, share of hallucinations caught, "
+        "share of true claims wrongly flagged, and share of claims that are false before and after the check.",
+        "**Leave-one-intersection-out:** the checker is trained on six intersections and tested on the seventh, in "
+        "turn, so every reported score comes from an intersection unseen in training.",
+        "**Uncertainty:** 95% confidence intervals from 1,000 bootstrap resamples of clips [23].",
+        "**Pre-registration of the feature set:** the deployed evidence-only feature set was chosen on a 30-frame "
+        "pilot run before the full benchmark, and is reported even where another variant scored higher.",
+    ])
+    H2("6.8 Edge Profiling")
+    P("Four board configurations are described from their published specifications [27]: Raspberry Pi 5 (8 GB) in "
+      "fp32 and with int8 dynamic quantisation of the VLM's linear layers [24], NVIDIA Jetson Orin Nano (8 GB, fp16) "
+      "and Jetson Nano (4 GB, fp16). CPU boards are emulated with the board's thread count on the development CPU and "
+      "GPU boards with the development GPU in fp16. For each configuration and model we measure, on 12 AAU frames, the "
+      "median caption, probe, detector and checker times and the memory footprint, and check two budgets: the "
+      "footprint must fit in RAM minus a 1.5 GB system reserve, and the detector plus checker must fit in 100 ms (10 "
+      "fps). All latencies are labelled as emulated.")
+    H2("6.9 Baselines")
+    bullets([
+        "**VLM confidence only:** a checker trained on the VLM's log-odds alone, i.e. trusting the model's own score.",
+        "**Detector only:** a checker on the detector-strength features alone.",
+        "**Checker with single-frame evidence:** the deployed checker without the temporal window.",
+        "**Checker with quality cues:** the deployed features plus brightness, sharpness and noise of the frame.",
+    ])
 
 
 def ch7():
     chapter(7, "Implementation and Pseudocode")
     H2("7.1 Technology Stack")
-    P("We wrote the system in Python 3.12 as a package called uaev. Detection runs through Ultralytics YOLO on PyTorch, "
-      "which used the Apple MPS GPU on our development laptop. The evidence is computed with OpenCV and NumPy, and the "
-      "gate is trained with SciPy's L-BFGS-B optimiser and scikit-learn. The web service is built on FastAPI and sends "
-      "results with server-sent events, and the dashboard uses React, Vite, Tailwind CSS and Recharts.")
-    P("The four algorithms below describe the core of the system in pseudocode: what happens for every frame, how the "
-      "tracker builds its features, how the gate is trained, and how we evaluate a method on held-out sites.")
+    P("The system is written in Python 3.12 as the uaev.lvlm package. The VLMs run through Hugging Face Transformers on "
+      "PyTorch [25], [26], using the Apple MPS GPU or the CPU on the development laptop. YOLO11n runs through "
+      "Ultralytics. The checker is trained with SciPy's L-BFGS-B and evaluated with scikit-learn. The service uses "
+      "FastAPI with server-sent events, and the dashboard React, Vite and Tailwind CSS.")
     H2("7.2 Core Algorithms")
-    algorithm("Per-frame wrapper (UncertaintyAwareDetector.process)", [
-        "Input : frame I_t, detector D, gate (w, b, mu, sd, tau),",
-        "        per-camera stream state S",
-        "Output: list of (detection, trust, decision, reason)",
-        " 1  dets <- D(I_t, conf >= 0.10)",
-        " 2  q <- FrameQuality(I_t)         # sharpness, noise, light, blocks",
-        " 3  c <- S.baseline.update(q)      # minus 300-frame rolling median",
-        " 4  P <- S.persistence.step(dets)  # overlap in the last 4 frames",
-        " 5  T <- S.tracker.step(dets)      # age, hit rate, conf mean/std",
-        " 6  for each d in dets:",
-        " 7      x <- [conf, crop-vs-frame quality, c, P[d], T[d], box cues]",
-        " 8      z <- clip((x - mu) / sd, -3, 3)",
-        " 9      trust <- sigmoid(w . z + b)",
-        "10      if trust >= tau: emit (d, trust, ALERT)",
-        "11      else: k <- argmin_k (w_k * z_k)",
-        "12            emit (d, trust, SUPPRESS, reason = label(k))",
+    algorithm("Real-time loop (live.py stream)", [
+        "Input : video V, VLM M, checker C, stride k, window W = 5",
+        "window <- empty; job <- none",
+        "for each k-th frame I_t of V:",
+        "    dets <- YOLO11n(I_t)",
+        "    window <- last W of (window + [dets])",
+        "    if job is finished:",
+        "        result <- job.result      # caption, probes, verdicts",
+        "        send result with its age (t - job.frame) to the dashboard",
+        "        job <- none",
+        "    if job is none:",
+        "        job <- submit analyse(M, C, copy(I_t), copy(window)) to worker",
+        "    send frame, dets, latency to the dashboard",
+        "    sleep to keep the camera rate (real-time mode)",
     ])
-    algorithm("IoU track featuriser (TrackFeaturizer.step)", [
-        "Input : boxes B, classes C, confidences s; live tracks T",
-        "1  M <- IoU(B, T.boxes) if same class, else 0",
-        "2  match pairs greedily by decreasing IoU while IoU >= 0.3",
-        "3  for every live track: age += 1; misses += 1 if unmatched",
-        "4  matched box  : update box, hits += 1, append s",
-        "   unmatched box: start a new track",
-        "5  features: age/8, hits/age, mean(s), std(s) over last 8 frames",
-        "6  drop tracks with misses > 2",
+    algorithm("Analyse one frame (live.py analyse)", [
+        "Input : frame I, evidence window w",
+        "cap    <- M.caption(I)                 # one sentence",
+        "p      <- M.probe(I, road + impossible objects)",
+        "claims <- {o: p[o] if p[o] >= 0.5} + {o: 1.0 for o in asserted_objects(cap)}",
+        "for each claimed object o:",
+        "    x <- [logit(p[o]), max over w of detector features for o]",
+        "    s <- sigmoid(coef . clip((x - mean) / std, -3, 3) + intercept)",
+        "    if s < threshold: verdict <- HALLUCINATION, reason <- explain(x)",
+        "    else if det_max >= 0.10: verdict <- GROUNDED",
+        "    else: verdict <- UNCONFIRMED",
+        "return caption, claims, verdicts, timings",
     ])
-    algorithm("Training the physics-constrained gate (LearnedGate.fit)", [
-        "Input : features X, labels y, sign table S, regularisation C,",
-        "        target retention r",
-        "1  mu, sd <- column mean and std of X",
-        "   Z <- clip((X - mu) / sd, -3, 3)",
-        "2  bound_k <- [0, inf) if S_k = +1; (-inf, 0] if S_k = -1; else free",
-        "3  (w, b) <- L-BFGS-B minimise",
-        "             sum log(1 + exp(-y'(Z w + b))) + |w|^2 / (2C)",
-        "             subject to the bounds",
-        "4  tau <- (1 - r) quantile of trust over true positives",
-        "          (out-of-fold scores in the study)",
-        "5  save {features, mu, sd, w, b, tau, z_clip, physics} as JSON",
+    algorithm("Claim extraction (claims.py extract_claims)", [
+        "for each word (or 'traffic light' / 'traffic sign' phrase) in the caption:",
+        "    o <- LEXICON[word] or LEXICON[word minus 's' / 'es']",
+        "    if o is none or the phrase starts with 'traffic': continue",
+        "    clause <- text since the last , . ; : ! ?",
+        "    negated <- any negation word in the last 3 words of clause",
+        "    emit Claim(o, word, span, negated)",
     ])
-    algorithm("Leave-one-group-out evaluation with out-of-fold thresholds (paper_study)", [
-        "for each group g (intersection or sequence):",
-        "    train <- all other groups;  test <- g",
-        "    r <- share of training true positives with conf >= 0.25",
-        "    for each method m:",
-        "        model <- fit(m, train)",
-        "        oof   <- scores from 3-fold GroupKFold inside train",
-        "        tau_m <- (1 - r) quantile of oof scores of true positives",
-        "        keep_m(test) <- model.score(test) >= tau_m",
-        "    record per-group equal-TP false positives and AUROC",
-        "report precision, recall, FP/frame, change vs tuned confidence,",
-        "       and bootstrap 95% CIs",
+    algorithm("Benchmark and checker training (bench.py)", [
+        "for each model, frame F (masked) and condition c:",
+        "    I <- degrade(F, c, seed(F, c)); keep masked region black",
+        "    record caption, probes, YOLO detections, quality",
+        "window pass: for each F and c, run YOLO on the 4 previous video frames",
+        "    (stride 3) with the same mask and degradation; keep the max evidence",
+        "claims <- all probe 'yes' and caption mentions with a judgeable truth",
+        "for each intersection s:",
+        "    fit ClaimVerifier on claims from other intersections",
+        "    tau <- 5th percentile of training scores of true claims",
+        "    score and flag the claims of s",
+        "report POPE, CHAIR, AUROC, caught / flagged shares, bootstrap CIs",
+        "fit the deployable verifier on all claims and save it as JSON",
     ])
     H2("7.3 Application")
-    P("The service in uaev/api.py sends one JSON message for every processed frame. For each frame it decodes the "
-      "video, applies a synthetic degradation if the user asked for one, runs the shared detector and that viewer's own "
-      "wrapper, and encodes the frame as a 960-pixel JPEG with box coordinates scaled to the image. When the gate is set "
-      "to Auto, the service uses the gate trained on synthetic data whenever a synthetic degradation is applied, and the "
-      "gate trained on real weather otherwise. In the browser, the React dashboard draws the two video panels on canvases "
-      "and updates its charts as each message arrives, as shown in Figures 7.1 and 7.2.")
-    figure(FIG / "fig7_1_ui_live.jpg", "Live demo: stock YOLO11n (left) and the wrapper (right) under synthetic rain, "
-                                        "with running alert counts and latency", 6.0)
-    figure(FIG / "fig7_2_ui_panels.jpg", "Live demo panels: alerts per frame, frame quality, suppression reasons and "
-                                          "per-detection decisions", 6.0)
+    P("The VLM checker page of the dashboard (Figure 7.1) streams the chosen clip at 10 fps with the YOLO11n boxes. The "
+      "caption of the latest VLM answer is shown with every claimed object highlighted, and each claim is listed with "
+      "its source (caption, probe or both), the VLM's confidence, the checker's probability and the reason. The panel "
+      "header shows which frame the VLM analysed, how many frames ago that was, and the caption, probe and check "
+      "times.")
+    figure(FIGL / "ui_demo.png", "Live VLM checker: detector boxes, caption with claimed objects, and per-claim verdicts",
+           4.8)
     H2("7.4 Testing")
     H3("7.4.1 Test Strategy")
     table([
         ["Level", "What is tested", "Tool", "Result"],
-        ["Unit", "Corruptions (shape, determinism), quality metrics (blur monotonic, noise estimate within 15%), IoU and matching, tracker, camera baseline, gates, loaders", "pytest", "pass"],
-        ["Integration", "API endpoints, live streaming, uploads, gate selection; end-to-end wrapper with a stub detector", "FastAPI TestClient, pytest", "pass"],
-        ["Security", "Path traversal, upload type and decoding", "pytest", "pass"],
-        ["Evaluation", "Study pipelines on synthetic tables; JSON validity of reports", "pytest", "pass"],
-        ["Performance", "Per-stage latency", "built-in timers", f"{LAT['YOLO11n inference (MPS)']:.1f} + {LAT['Wrapper: quality + temporal features']:.1f} ms"],
-        ["User interface", "Live demo, results pages, phone width (no horizontal scroll)", "in-app browser", "pass"],
-    ], [1.1, 3.1, 1.3, 0.8], "Test strategy", font_size=9.5)
-    P("We tested the system at several levels, summarised in Table 7.1. All 41 automated tests pass, and Table 7.2 "
-      "lists a selection of individual test cases with their inputs and expected results.")
+        ["Unit", "Claim extraction (plurals, negation, traffic light, impossible objects), detector evidence per class "
+                 "and vehicle group, window maximum, verifier sign constraints and 95% keep rate, verdict reasons, "
+                 "edge profiles", "pytest", "pass"],
+        ["Integration", "Stream endpoint with the real VLM; service endpoints, uploads, path handling", "browser, "
+                                                                                                   "pytest", "pass"],
+        ["Benchmark", "Video-frame alignment for the evidence window (mean pixel difference minimal at offset −1)",
+         "script", "pass"],
+        ["Performance", "Caption, probe, detector and checker timings per edge profile", "edge.py", "see Ch. 8"],
+        ["User interface", "Model and clip switching, verdict colours, caption highlighting", "in-app browser", "pass"],
+    ], [1.0, 3.3, 1.2, 0.8], "Test strategy", font_size=9)
     table([
         ["Test case", "Input", "Expected", "Actual"],
-        ["Blur lowers sharpness", "defocus severities 1, 3, 5", "Laplacian variance strictly decreasing", "as expected"],
-        ["Noise estimate", "flat image + σ = 5, 15, 30", "estimate within 15% of σ", "as expected"],
-        ["Greedy class-aware matching", "duplicate, wrong class, ignore region", "TP, FP, FP, IGNORE", "as expected"],
-        ["Tracker separates flicker", "stable car vs one-frame box", "higher age and confidence for the car", "as expected"],
-        ["Camera baseline", "20 stable frames, then σ ×10", "relative noise ≈ 0, then > 0.3", "as expected"],
-        ["Physics gate vs confidence", "synthetic table", "fewer FPs at 90% retention", "as expected"],
-        ["ROI masking", "detection outside labelled region", "label IGNORE", "as expected"],
-        ["Placeholder boxes", "bbox [1000, 1000, −1000, −1000]", "dropped", "as expected"],
-        ["Merged labels", "car labelled as truck", "FP strict, TP merged", "as expected"],
-        ["Path traversal", "video = ../README.md", "HTTP 404", "as expected"],
-        ["Bad upload", "text file", "HTTP 400", "as expected"],
-        ["Gate auto-selection", "rain vs clean", "synthetic vs real gate", "as expected"],
-    ], [1.6, 1.7, 1.8, 1.0], "Representative test cases", font_size=9.5)
+        ["Plural claims", "“Two cars and a bus wait while pedestrians cross.”", "car, bus, person", "as expected"],
+        ["Negation", "“An empty street with no people and no cars …”", "no claims", "as expected"],
+        ["Traffic light", "“… only a traffic light.”", "no vehicle claim", "as expected"],
+        ["Impossible object", "“A boat floats past a truck.”", "boat, truck", "as expected"],
+        ["Vehicle group", "car 0.8, truck 0.6", "car det_max 0.8, other-vehicle 0.6", "as expected"],
+        ["Window maximum", "car 0.2, none, car 0.7", "det_max 0.7", "as expected"],
+        ["Sign constraint", "synthetic claims", "weights ≥ 0, ≥ 94% true kept", "as expected"],
+        ["Flag with reason", "bus claimed, only a car detected", "bus flagged, reason mentions detector",
+         "as expected"],
+    ], [1.3, 2.1, 1.8, 1.0], "Representative test cases", font_size=9)
+    P("The automated suite for the package (61 tests, including the 8 checker tests) passes. Three legacy test files "
+      "from an earlier prototype import modules that no longer exist, and one legacy timing test of that prototype's "
+      "API fails on the development machine; these are outside the delivered system.")
     H2("7.5 Reproducibility")
-    P("Every stage of the work can be rerun with a single command, listed in Appendix B. Because the corruptions are "
-      "seeded, rerunning the synthetic study from scratch gave exactly the same numbers as the first run.")
+    P("Every degradation is seeded by the clip, frame and condition, the benchmark is resumable, and every table and "
+      "figure in Chapter 8 is regenerated from the stored records by the commands in Appendix B.")
+
+
+def _pope_row(m, cond, lab):
+    p, c = R_[m]["pope"][cond], R_[m]["chair"][cond]
+    return [lab, pct(p["hallucination_rate_road"]), pct(p["hallucination_rate_impossible"]), pct(p["recall"]),
+            pct(p["yes_ratio"]), pct(c["CHAIR_i"]), pct(c["CHAIR_s"])]
 
 
 def ch8():
     chapter(8, "Results and Discussion")
-    info = M["info"]
     H2("8.1 Experimental Setup")
-    P(f"The synthetic study uses {info['videos']} VIRAT videos, {info['frames_per_cond']} frames per condition and "
-      f"{1 + info['n_corr'] * len(info['severities'])} conditions (clean plus {info['n_corr']} corruptions at severities "
-      f"{', '.join(str(s) for s in info['severities'])}), giving {info['n_dets']:,} candidate detections. The real-footage "
-      "study uses AAU RainSnow (22 clips, 7 intersections, 2,198 labelled frames, 11,794 road users) and MOT17 "
-      "(7 sequences, 2,018 frames at about 10 fps, 30,921 labelled people). We ran both datasets with YOLO11n and "
-      "with YOLOv8n.")
-    H2("8.2 Synthetic Degradation Study")
-    H3("8.2.1 Main Result")
-    rows = [["Method", "Recall", "Precision", "False alarms / frame", "vs stock YOLO", "AUROC"]]
-    names = {"yolo_conf": "Stock YOLO11n (conf ≥ 0.25)", "rule_quality": "Quality rule (“suppress if degraded”)",
-             "learned_conf_geom": "Learned: confidence + geometry", "learned_quality": "Learned: + image quality",
-             "learned_temporal": "Learned: + persistence", "learned_full": "Learned: all cues, unconstrained",
-             "learned_full_no_class": "Learned: all cues, no class prior", "physics_full": "Physics-constrained gate"}
-    base = MAIN_OP["yolo_conf"]
-    for k, lab in names.items():
-        s = MAIN_OP[k]
-        rows.append([lab, pct(s["recall"]), pct(s["precision"]), f"{s['fp_per_frame']:.2f}",
-                     "—" if k == "yolo_conf" else pct(s["fp"] / base["fp"] - 1, sign=True), f"{M['ranking'][k]['auroc']:.3f}"])
-    table(rows, [2.2, 0.65, 0.75, 0.95, 0.85, 0.75], "Synthetic study, leave-one-video-out, thresholds at stock-YOLO recall",
-          font_size=9.5, align_right_cols=(1, 2, 3, 4, 5))
-    ph = MAIN_OP["physics_full"]
-    P(f"At the same recall as stock YOLO, the physics-constrained gate reduces false alarms from {base['fp_per_frame']:.2f} "
-      f"to {ph['fp_per_frame']:.2f} per frame ({pct(ph['fp'] / base['fp'] - 1, sign=True)}) on videos it never saw. "
-      "The rule that simply holds back detections in poor-quality images did not help at all: when we fitted its "
-      "strength, the best value was zero. This surprised us at first, but it makes sense. Bad conditions hurt real "
-      "detections just as much as they produce false ones, so image quality only becomes useful when it is combined "
-      f"with other evidence. The gate's trust scores are also well calibrated (ECE = {M['ece_physics_full']:.3f}).")
-    figure(FIG / "fig8_1_fp_recall_by_severity.png", "False alarms per frame (top) and recall (bottom) against severity "
-                                                     "for each corruption, held-out videos", 6.5)
-    figure(FIG / "fig8_2_precision_recall.png", "Precision–recall over all conditions, held-out videos", 3.8)
-    H3("8.2.2 Behaviour by Corruption")
-    rain = {int(r["severity"]): r for r in PERCOND if r["corruption"] == "rain"}
-    P(f"Rain produced the most visible failure. At strength 3, YOLO11n called most of the parked cars “boats”, "
-      f"giving {float(rain[3]['yolo_conf_fp_per_frame']):.2f} false alarms per frame, and the gate brought this down "
-      f"to {float(rain[3]['physics_full_fp_per_frame']):.2f}. In very dark or very blurred frames the opposite happens: "
-      "the detector finds almost nothing, and no filter applied afterwards can bring those objects back.")
-    H3("8.2.3 Generalisation to an Unseen Corruption")
-    rows = [["Held-out corruption", "Unconstrained: FP change / TP kept", "Physics-constrained: FP change / TP kept"]]
-    for r in UNSEEN:
-        rows.append([r["corruption"].replace("_", " "),
-                     f"{pct(-float(r['fp_reduction_gate']), sign=True)} / {pct(float(r['tp_kept_gate']), 0)}",
-                     f"{pct(-float(r['fp_reduction_phys']), sign=True)} / {pct(float(r['tp_kept_phys']), 0)}"])
-    table(rows, [1.8, 2.25, 2.25], "Gate trained without one corruption and without the test video, tested on that "
-                                   "corruption only", align_right_cols=(1, 2))
-    P("Table 8.2 shows why we added the sign constraints. Trained without seeing sensor noise, the unconstrained gate "
-      "had picked up a pattern from the other corruptions in which noisy frames went with trustworthy detections. On "
-      "real sensor noise this pattern was wrong, and false alarms roughly doubled. With the signs fixed, that shortcut "
-      "is no longer available, and the gate keeps close to all real detections on every unseen corruption except severe "
-      "low light. The price is about four percentage points of improvement on the corruptions it was trained on, which "
-      "we think is worth paying. Figure 8.3 shows the weights of the final synthetic gate.")
-    figure(FIG / "fig8_3_gate_coefficients.png", "Weights of the physics-constrained synthetic gate", 4.6)
-    H2("8.3 Latency")
-    table([
-        ["Stage", "Mean per frame"],
-        ["YOLO11n inference (Apple M3, MPS)", f"{LAT['YOLO11n inference (MPS)']:.1f} ms"],
-        ["Wrapper: quality, tracker and baseline evidence (CPU)", f"{LAT['Wrapper: quality + temporal features']:.1f} ms"],
-        ["Wrapper: gate scoring (30 boxes)", f"{1000 * LAT['Wrapper: gate scoring (30 boxes)']:.0f} µs"],
-        ["Mean candidate boxes per frame", f"{LAT['Mean candidate boxes per frame']:.1f}"],
-    ], [4.3, 2.0], "Latency on the development machine", align_right_cols=(1,))
-    H2("8.4 From Synthetic to Real Bad Weather")
-    y, g = AAU["stock_yolo_conf_0.25"], AAU["gate_deployed_threshold"]
-    mm = AAU["yolo_conf_matched_to_gate_recall"]
-    table([
-        ["Method on AAU RainSnow", "Recall", "Precision", "False alarms / frame"],
-        ["Stock YOLO11n (conf ≥ 0.25)", pct(y["recall"]), pct(y["precision"]), f"{y['fp_per_frame']:.2f}"],
-        ["Synthetic-trained gate (as deployed)", pct(g["recall"]), pct(g["precision"]), f"{g['fp_per_frame']:.2f}"],
-        ["YOLO threshold raised to the gate's recall", pct(mm["recall"]), pct(mm["precision"]), f"{mm['fp_per_frame']:.2f}"],
-    ], [3.3, 0.9, 0.9, 1.2], "The synthetic-trained gate on real rain and snow (human labels)", align_right_cols=(1, 2, 3))
-    e2 = STUDY["E2"]
-    e3 = STUDY["E3"]["gates"]
-    P(f"This was the most important negative result of the project. The gate that worked well on synthetic data did "
-      f"worse than doing nothing on real footage: {pct(g['fp'] / y['fp'] - 1, sign=True)} false alarms at lower recall, "
-      f"and simply raising YOLO's own threshold beat it. We first suspected the different resolution of the AAU cameras, "
-      f"but that was not the cause: the gate's AUROC is {e2['native 640 px']['auroc_gate']:.3f} at the native 640 pixels "
-      f"and {e2['upscaled 1280 px']['auroc_gate']:.3f} when the frames are enlarged to the training resolution. Every "
-      f"gate we trained only on synthetic data ranked real detections worse than YOLO's confidence alone (AUROC "
-      f"{STUDY['E3']['auroc_conf']:.3f}); the best of them, using camera-invariant cues, reached "
-      f"{e3['physics_lr:invariant_class']['auroc']:.3f}. Put simply, synthetic corruptions did not teach the gate what "
-      f"real weather looks like. One small consolation is that all {AAU['implausible_classes']['stock_yolo_alerts']} "
-      f"alerts for impossible classes such as “train” and “boat” were removed.")
-    H3("8.4.1 What Real False Alarms Are")
-    e1 = STUDY["E1"]["by_type"]
-    tot = sum(v["count"] for v in e1.values())
-    P(f"To understand the result better we looked at what the stock detector's false alarms actually were "
-      f"(Figure 8.4). On AAU, {pct(e1['wrong_class']['count'] / tot, 0)} were a real object given the wrong class, "
-      f"usually a car called a truck, and {pct(e1['poor_box']['count'] / tot, 0)} were real objects with a badly placed "
-      f"box. Only {pct(e1['background']['count'] / tot, 0)} were boxes around nothing at all. On MOT17, badly placed "
-      "boxes in crowds made up most of the errors. A trust filter can really only deal with the last group, and the gate "
-      f"trained on real footage removed {pct(e1['background'].get([k for k in e1['background'] if 'LOIO' in k][0]), 0)} "
-      "of those boxes on intersections it had not seen.")
-    figure(FIG / "fig8_7_error_anatomy.png", "Types of stock-YOLO false alarms on real footage", 5.6)
-    H2("8.5 Real-Footage Study: Baselines, Ablations, Two Detectors")
-    r = PAPER["runs"]["aau_yolo11n"]["logo"]["strict"]
-    order = [("tuned_conf", "Tuned confidence threshold"), ("class_calibrated", "Per-class calibrated confidence"),
-             ("track_confirm", "Track confirmation (k hits)"), ("metadetect", "MetaDetect-style meta-classifier"),
-             ("combo_lr", "UAEV (proposed)"), ("combo_gbm", "UAEV cues, boosted trees"),
-             ("ours", "Invariant cues only"), ("ours_track_only", "Tracker evidence only"),
-             ("ours_quality_only", "Image evidence only"), ("ours_unconstrained", "Invariant, no sign constraints")]
-    rows = [["Method", "Recall", "FP / frame", "AUROC", "FP vs tuned [95% CI]", "FP at equal TP", "Recall vs tuned"]]
-    for k, lab in order:
-        m = r[k]
-        if k == "tuned_conf":
-            rows.append([lab, pct(m["recall"]), f"{m['fp_per_frame']:.3f}", f"{m['auroc']:.3f}", "baseline", "—", "—"])
-        else:
-            rows.append([lab, pct(m["recall"]), f"{m['fp_per_frame']:.3f}", f"{m['auroc']:.3f}",
-                         f"{pct(m['fp_change'], sign=True)} {ci(m['fp_change_ci95'])}",
-                         pct(m["fp_change_equal_tp"], sign=True), pct(m["recall_change"], sign=True)])
-    table(rows, [1.7, 0.6, 0.6, 0.68, 1.42, 0.65, 0.65], "AAU RainSnow, YOLO11n, leave-one-intersection-out (strict "
-          "labels)", font_size=9, align_right_cols=(1, 2, 3, 4, 5, 6))
-    P("When we train on six AAU intersections and test on the seventh, rotating through all seven, the proposed UAEV "
-      f"gate removes {pct(-r['combo_lr']['fp_change'])} of false alarms (95% CI {ci(r['combo_lr']['fp_change_ci95'])}) "
-      f"at the same recall, and the camera-invariant cues on their own remove {pct(-r['ours']['fp_change'])}. Inside "
-      "this one dataset the MetaDetect-style baseline is actually the best at ranking detections, although its chosen "
-      "threshold lets too many through. Track confirmation brings nothing here, because the false detections caused by "
-      "rain tend to stay in the same place for many frames. The ablation rows show that both the tracking evidence and "
-      "the image evidence contribute to the result.")
-    runs = PAPER["runs"]
-    cols = [("class_calibrated", "Per-class conf."), ("metadetect", "MetaDetect"), ("ours", "Invariant only"),
-            ("combo_lr", "UAEV")]
-    rows = [["Run (dataset · detector · labels)"] + [c[1] for c in cols]]
-    for run, rr in runs.items():
-        for lab, res in rr["logo"].items():
-            rows.append([f"{run.split('_')[0].upper()} · {run.split('_')[1]} · {lab}"] +
-                        [pct(res[k]["fp_change_equal_tp"], sign=True) for k, _ in cols])
-    table(rows, [2.4, 1.0, 1.0, 1.0, 0.9], "False alarms at equal true positives vs tuned confidence, unseen sites",
-          align_right_cols=(1, 2, 3, 4))
-    rows = [["Train → test", "MetaDetect", "Invariant only", "UAEV [95% CI]"]]
-    for k, res in PAPER["transfer"].items():
-        rows.append([k.replace("_", " ").replace("aau", "AAU").replace("mot17", "MOT17"),
-                     pct(res["metadetect"]["fp_change_equal_tp"], sign=True),
-                     pct(res["ours"]["fp_change_equal_tp"], sign=True),
-                     f"{pct(res['combo_lr']['fp_change_equal_tp'], sign=True)} {ci(res['combo_lr']['fp_change_equal_tp_ci95'])}"])
-    table(rows, [2.3, 1.0, 1.0, 2.0], "Cross-dataset transfer: false alarms at equal true positives", align_right_cols=(1, 2, 3))
-    figure(FIG / "fig8_8_robustness.png", "Within-dataset and cross-dataset false-alarm change at equal true positives", 6.5)
-    P("Two patterns come out of Tables 8.6 and 8.7 and Figure 8.5. Within a single dataset the MetaDetect-style "
-      "classifier is the strongest method, because it learns where objects usually appear in that scene and how big they "
-      "are. On a different dataset that knowledge is simply wrong, and it falls apart. Our gate is the only method that "
-      "improved in all four cross-dataset directions. We want to be careful here: the improvement is statistically "
-      "significant in only one direction, and in the other three the confidence interval reaches zero. What we can "
-      "claim is that the gate is robust, not that it gives a large gain.")
-    P("Within MOT17 on its own, most learned filters did worse than the tuned threshold; only MetaDetect and the boosted "
-      "variant of our gate did better. Our explanation is that six training sequences are too few when they are as "
-      "different from each other as these are. Interestingly, a gate trained on AAU did better on MOT17 than a gate "
-      "trained on MOT17 itself. Lastly, none of the learned methods kept their recall when the threshold was moved to a "
-      "different dataset, with recall falling by as much as 94%. In practice this means the threshold has to be set "
-      "again for every new site.")
-    H2("8.6 Site Calibration and Mixing Synthetic Data")
-    e5, e6 = STUDY["E5"]["methods"], STUDY["E6"]["methods"]
-    P(f"If a small amount of labelled footage from the new site is available, it helps a little. Adding the first 20% "
-      f"of a new site's labelled frames to training gives "
-      f"{pct(e6['physics_lr:invariant_class']['fp_change_vs_tuned_conf'], sign=True)} false alarms "
-      f"{ci(e6['physics_lr:invariant_class']['fp_change_ci95'])} at "
-      f"{pct(e6['physics_lr:invariant_class']['recall_change_vs_tuned_conf'], sign=True)} recall on the remaining 80%. "
-      f"We also tried adding the synthetic VIRAT data to the real training data. This lowered false alarms, but it "
-      f"cost {pct(-e5['physics_lr:invariant_class']['recall_change_vs_tuned_conf'], 0)} of recall, so once recall is "
-      "held equal it does not help.")
+    P(f"Both models were run on all 110 frames under all seven conditions ({S['records']} cases each) on the "
+      "development machine's GPU. Median times there were "
+      f"{S['latency_ms']['caption_median']:.0f} ms per caption and {S['latency_ms']['probe10_median']:.0f} ms for ten "
+      f"probes for SmolVLM-256M, and {L['latency_ms']['caption_median']:.0f} ms and "
+      f"{L['latency_ms']['probe10_median']:.0f} ms for SmolVLM-500M. The probes and captions produced "
+      f"{S['checker']['all']['claims']} judgeable claims for the 256M model and {L['checker']['all']['claims']} for "
+      "the 500M model, which says more “yes”.")
+    H2("8.2 How Often the Edge VLMs Hallucinate")
+    P("Table 8.1 reports the POPE-style and CHAIR metrics. Both models hallucinate, in different ways. SmolVLM-256M "
+      f"rarely says “yes”: it answers yes to only {pct(S['pope']['all']['hallucination_rate_road'])} of absent road "
+      f"objects but finds only {pct(S['pope']['all']['recall'])} of present ones. SmolVLM-500M finds far more objects "
+      f"(recall {pct(L['pope']['all']['recall'])}) but also answers yes to "
+      f"{pct(L['pope']['all']['hallucination_rate_road'])} of absent ones. In captions, "
+      f"{pct(S['chair']['all']['CHAIR_s'])} (256M) and {pct(L['chair']['all']['CHAIR_s'])} (500M) of captions that "
+      "mention objects invent at least one. Impossible objects are rarely claimed, which shows that the errors are "
+      "plausible street objects suggested by the context rather than random words.")
+    rows = [["Model / condition", "Halluc. rate (absent road obj.)", "“Yes” to impossible obj.", "Recall", "Yes-ratio",
+             "CHAIR_i", "CHAIR_s"]]
+    for m, nm in (("smolvlm-256m", "256M"), ("smolvlm-500m", "500M")):
+        rows.append(_pope_row(m, "all", f"{nm}: all"))
+        for c, lab in COND_LABELS:
+            rows.append(_pope_row(m, c, f"{nm}: {lab}"))
+    table(rows, [1.4, 1.0, 0.9, 0.75, 0.75, 0.7, 0.75], "Probe and caption hallucination by model and condition",
+          font_size=8.5, align_right_cols=(1, 2, 3, 4, 5, 6))
+    figure(FIGL / "pope_by_condition.png", "Probe hallucination rate (left) and recall (right) by condition", 6.4)
+    figure(FIGL / "chair_by_condition.png", "Share of captions with at least one invented object, by condition", 6.0)
+    P("Degradation changes the errors in an informative way (Figures 8.1 and 8.2). Heavy rain makes both models more "
+      "cautious: they say less, so recall and the number of invented objects fall together. Low light and fog do the "
+      f"opposite for captions: the share of captions with an invented object rises to "
+      f"{pct(S['chair']['low_light-3']['CHAIR_s'])} for the 256M model in low light and "
+      f"{pct(L['chair']['fog-3']['CHAIR_s'])} for the 500M model in fog. This is the pattern expected when the image "
+      "carries less evidence and the language prior fills the gap.")
+    H2("8.3 Can the VLM Judge Its Own Claims?")
+    P("If the VLM's confidence were informative, its probability of “yes” would be higher for real objects than for "
+      "invented ones. It is not. Trained on the VLM's log-odds alone and tested on unseen intersections, the score "
+      f"reaches AUROC {S['checker']['auroc_vlm_p_yes']:.3f} (256M) and {L['checker']['auroc_vlm_p_yes']:.3f} (500M), "
+      "below the 0.5 of a random guess (Figure 8.3). Among the claims the model makes, it is on average more confident "
+      "about the invented objects than about the real ones. This is the central motivation for an independent check, "
+      "and it is also visible in the trained checker: the sign constraint allows the VLM's log-odds a weight of zero "
+      "or more, and the fitted weight is exactly zero for both models (Figure 8.4).")
+    H2("8.4 The Grounded Checker")
+    figure(FIGL / "auroc.png", "Separating real from hallucinated claims on unseen intersections (AUROC)", 6.0)
+    var_rows = [["Score", "AUROC 256M", "AUROC 500M", "Caught 256M", "Caught 500M", "True flagged 256M",
+                 "True flagged 500M"]]
+    for k in ["VLM confidence only", "detector only", "checker, single-frame evidence", "checker (evidence only)",
+              "checker (evidence + quality)"]:
+        a, b = S["checker"]["variants"][k], L["checker"]["variants"][k]
+        name = {"checker (evidence only)": "checker, 5-frame window (deployed)",
+                "checker (evidence + quality)": "deployed + quality cues"}.get(k, k)
+        var_rows.append([name, f"{a['auroc']:.3f}", f"{b['auroc']:.3f}", pct(a["false_claims_caught"]),
+                         pct(b["false_claims_caught"]), pct(a["true_claims_flagged"]), pct(b["true_claims_flagged"])])
+    table(var_rows, [1.9, 0.7, 0.7, 0.7, 0.7, 0.8, 0.8], "Checker variants, leave-one-intersection-out (caught and "
+          "flagged at the 95% keep threshold)", font_size=8.5, align_right_cols=(1, 2, 3, 4, 5, 6))
+    P("Grounding the claims in the detector restores a useful signal. The deployed checker reaches AUROC "
+      f"{S['checker']['auroc_checker']:.3f} (256M) and {L['checker']['auroc_checker']:.3f} (500M), against "
+      f"{S['checker']['auroc_vlm_p_yes']:.3f} and {L['checker']['auroc_vlm_p_yes']:.3f} for the VLM's own confidence "
+      "(Table 8.2). The temporal window matters: with single-frame evidence the same checker scores "
+      f"{S['checker']['variants']['checker, single-frame evidence']['auroc']:.3f} and "
+      f"{L['checker']['variants']['checker, single-frame evidence']['auroc']:.3f}, so pooling five frames adds about "
+      "0.05 for both models. For the 256M model the detector-strength features alone are slightly better "
+      f"({S['checker']['auroc_detector']:.3f}); for the 500M model the deployed checker is better than the detector "
+      f"alone ({L['checker']['auroc_detector']:.3f}), mainly because of the confusable-vehicle cue.")
+    P("Adding image-quality cues (brightness, sharpness and noise) would have scored slightly higher on the full data "
+      f"({S['checker']['variants']['checker (evidence + quality)']['auroc']:.3f} and "
+      f"{L['checker']['variants']['checker (evidence + quality)']['auroc']:.3f}). We report but do not deploy that "
+      "variant, because it was rejected on the pilot run before the full benchmark; choosing it now would tune the "
+      "method on the test data.")
+    figure(FIGL / "checker_weights.png", "Weights of the deployed checkers (standardised features)", 5.6)
+    P("Figure 8.4 shows what the checkers learned. The total and best detector confidence for the claimed class carry "
+      "most of the weight, the count adds a little, and a confident detection of a different vehicle class lowers "
+      "trust, most strongly for the 500M model, which often names the wrong vehicle type. The VLM's own confidence "
+      "receives no weight.")
+    H2("8.5 Effect on Hallucinations")
+    sa, la = S["checker"], L["checker"]
+    rows = [["Claims", "Model", "n", "False before", "False after", "Caught", "True flagged"]]
+    for m, nm, ck in (("smolvlm-256m", "256M", sa), ("smolvlm-500m", "500M", la)):
+        for key, lab in (("all", "all claims"), ("probe_claims", "probe “yes”"), ("caption_claims", "caption mentions")):
+            s_ = ck[key]
+            rows.append([lab, nm, str(s_["claims"]), pct(s_["hallucination_share_before"]),
+                         pct(s_["hallucination_share_after"]), pct(s_["false_claims_caught"]),
+                         pct(s_["true_claims_flagged"])])
+    table(rows, [1.3, 0.6, 0.6, 0.9, 0.9, 0.8, 0.9], "Effect of the deployed checker at the 95% keep threshold",
+          font_size=9, align_right_cols=(2, 3, 4, 5, 6))
+    P(f"At the deployed threshold the checker catches {pct(la['all']['false_claims_caught'])} of the 500M model's "
+      f"false claims (95% CI {pct(la['caught_ci95'][0])}–{pct(la['caught_ci95'][1])}) while flagging "
+      f"{pct(la['all']['true_claims_flagged'])} of its true claims, and the share of false claims falls from "
+      f"{pct(la['all']['hallucination_share_before'])} to {pct(la['all']['hallucination_share_after'])}. On the POPE "
+      "probes, the 500M model's hallucination rate on absent road objects falls from "
+      f"{pct(L['pope_after_check']['hallucination_rate_road_before'])} to "
+      f"{pct(L['pope_after_check']['hallucination_rate_road_after'])}, at a cost in recall from "
+      f"{pct(L['pope_after_check']['recall_before'])} to {pct(L['pope_after_check']['recall_after'])}. For the 256M "
+      f"model the effect at this threshold is negligible ({pct(sa['all']['false_claims_caught'])} caught): it makes "
+      "few probe claims, and many of its true claims have no detector support either, so keeping 95% of true claims "
+      "forces the threshold below most false ones.")
+    figure(FIGL / "before_after_500m.png", "Share of false claims before and after the checker by condition, "
+                                           "SmolVLM-500M", 6.0)
+    trade = [["Model", "Target kept", "True kept", "False caught", "False share before → after"]]
+    for m, nm in (("smolvlm-256m", "256M"), ("smolvlm-500m", "500M")):
+        for t in R_[m]["checker"]["tradeoff"]:
+            trade.append([nm, pct(t["keep_true_target"], 0), pct(t["true_claims_kept"]), pct(t["false_claims_caught"]),
+                          f"{pct(t['hallucination_share_before'])} → {pct(t['hallucination_share_after'])}"])
+    table(trade, [0.8, 1.0, 1.0, 1.1, 2.0], "Operating points (threshold set on the training intersections)",
+          font_size=9, align_right_cols=(1, 2, 3, 4))
+    P("Table 8.4 shows other operating points. Because many claims have no detector evidence at all, scores tie and "
+      "the operating points move in steps. For the 256M model, a threshold that keeps 74% of true claims catches "
+      f"{pct(S['checker']['tradeoff'][3]['false_claims_caught'])} of false claims and lowers the false share from "
+      f"{pct(S['checker']['tradeoff'][3]['hallucination_share_before'])} to "
+      f"{pct(S['checker']['tradeoff'][3]['hallucination_share_after'])}. The right point depends on whether a missed "
+      "real object or a false alert is more costly for the application.")
+    P("The checker catches nothing at rain severity 5 for either model. In heavy rain YOLO11n also loses most objects, "
+      "so a real object and an invented one look the same to the checker. This is the main limitation of "
+      "detector-grounded verification, discussed in Section 8.9.")
+    H2("8.6 Edge Feasibility")
+    erows = [["Board (emulated)", "Model", "Caption", "10 probes", "YOLO / frame", "Check", "Claim latency",
+              "Memory", "Fits RAM"]]
+    names = {"rpi5-8gb": "Pi 5, fp32", "rpi5-8gb-int8": "Pi 5, int8", "jetson-orin-nano-8gb": "Orin Nano, fp16",
+             "jetson-nano-4gb": "Jetson Nano 4 GB"}
+    for r in EDGE:
+        if "median_ms" not in r:
+            continue
+        md = r["median_ms"]
+        erows.append([names.get(r["profile"], r["profile"]), r["model"].replace("smolvlm-", "").upper(),
+                      f"{md['caption'] / 1000:.2f} s", f"{md['probe'] / 1000:.2f} s", f"{md['yolo']:.0f} ms",
+                      f"{md['check']:.1f} ms", f"{r['claim_latency_s']:.1f} s", f"{r['footprint_mb'] / 1024:.1f} GB",
+                      "yes" if r["fits_memory"] else "no"])
+    table(erows, [1.25, 0.5, 0.65, 0.7, 0.7, 0.55, 0.7, 0.65, 0.55], "Emulated edge profiles (medians over 12 "
+          "AAU frames)", font_size=8.5, align_right_cols=(2, 3, 4, 5, 6, 7, 8))
+    figure(FIGL / "edge_latency.png", "VLM claim latency (left) and per-frame detector + checker time (right) by "
+                                      "emulated board", 6.4)
+    P("Every configuration keeps the per-frame path well inside the 100 ms budget of a 10 fps camera (20–45 ms), and "
+      "the checker itself costs 2–3 ms. A full set of VLM claims takes 2–3 s on the GPU profiles and 3–10 s on the "
+      "CPU profiles, which confirms that the VLM must run asynchronously. Int8 quantisation reduced the VLM's memory "
+      "about threefold but made it slower in our emulation, because PyTorch's Arm int8 kernels are not optimised for "
+      "these layers. The Jetson Nano 4 GB profile fails the memory budget, but the footprint there includes the "
+      "development GPU driver's allocation and needs confirming on the board. All latencies are emulated: a "
+      "development CPU core is faster than a Raspberry Pi 5 core, so real Pi times will be higher.")
     H2("8.7 Qualitative Result")
-    figure(FIG / "fig8_9_demo_aau.jpg", "Real rain at an AAU intersection: stock YOLO11n (left) and the real-weather gate "
-                                        "(right), which keeps real road users and explains its suppression", 6.5)
+    P("In the live demonstration (Figure 7.1) on a daytime AAU clip, the 500M model's caption “there are several "
+      "vehicles on the road … a red car, a white car, a black car” is grounded by the detector, while its “yes” to "
+      "“bicycle” is shown as unconfirmed because no bicycle is detected in the window. On night and low-light clips "
+      "the same page shows red hallucination verdicts with reasons such as “no bus found by the detector in this "
+      "frame”.")
     H2("8.8 Comparison with Expectations")
     table([
-        ["Expectation at the start of Phase 3", "Outcome", "Reason for deviation"],
-        ["Image-quality rules can veto bad detections", "No gain (best rule strength 0)", "Degradation affects true and false detections alike"],
-        ["Gains on synthetic data carry over to real weather", "Did not transfer (+11.7%)", "Synthetic streaks and noise differ from real rain, glare and compression"],
-        ["A learned gate helps on new cameras", "Yes with real training data and camera-invariant cues", "Absolute cues and class priors are camera- and scene-specific"],
-        ["The strongest in-dataset method also transfers", "No: MetaDetect +85% to +199%", "It learns scene geometry"],
-        ["Most false alarms are hallucinations", "No: about a third", "Wrong class and poor localisation dominate"],
-    ], [2.2, 1.9, 2.2], "Planned versus observed outcomes", font_size=9.5)
+        ["Expectation", "Outcome"],
+        ["Edge VLMs hallucinate on traffic cameras", f"Confirmed: {pct(sa['all']['hallucination_share_before'], 0)} "
+                                                     f"and {pct(la['all']['hallucination_share_before'], 0)} of "
+                                                     "claims are false"],
+        ["Degradation increases hallucination", "Confirmed for captions in low light and fog; heavy rain makes models "
+                                                "say less"],
+        ["The VLM's confidence can flag its errors", "Rejected: AUROC below 0.5"],
+        ["Detector grounding separates real from false claims", "Confirmed: AUROC 0.66–0.69"],
+        ["Temporal evidence helps", "Confirmed: about +0.05 AUROC over a single frame"],
+        ["Large reduction of hallucinations at a 95% keep rate", "Partly: 19% caught for 500M, negligible for 256M"],
+        ["Pipeline fits edge budgets", "Confirmed in emulation for 8 GB boards; Jetson Nano 4 GB does not fit"],
+    ], [2.9, 3.4], "Expected and observed outcomes", font_size=9.5)
     H2("8.9 Threats to Validity")
-    P("Some limits on these results should be kept in mind. The synthetic study relies on labels produced by a larger "
-      "model, YOLO11x, rather than by people. The real-footage results come from two datasets and two detectors that "
-      "both belong to the YOLO family. Our MetaDetect implementation only sees the boxes left after non-maximum "
-      "suppression, whereas the original method also uses the candidates removed by it. Finally, all timings come from "
-      "a laptop, not from an embedded board.")
+    bullets([
+        "**Detector ceiling.** The checker can only contradict claims about objects the detector can see; its benefit "
+        "shrinks exactly when the weather is worst.",
+        "**Label coverage.** Only six road classes are labelled; claims about other objects (signs, buildings) are not "
+        "scored.",
+        "**Sample size.** 110 frames from 22 clips; confidence intervals are wide, especially for the 256M model.",
+        "**Synthetic degradations** are added on top of real weather; they approximate but do not replace more real "
+        "footage.",
+        "**Emulated edge latencies**; memory footprints carry over but times do not.",
+        "**Two models of one family**; other edge VLMs may hallucinate differently.",
+    ])
 
 
 def ch9():
     chapter(9, "Conclusion and Future Work")
     H2("9.1 Conclusion")
-    P("In this project we built and evaluated VIGIL, a filter that sits after an unmodified edge detector and decides "
-      "which of its detections should become CCTV alerts. Its trust gate combines image evidence measured relative to "
-      "the camera, tracking statistics and box cues, under sign constraints that reflect basic physics. It adds a few "
-      "milliseconds of CPU time per frame and explains every detection it holds back.")
-    P("On synthetic degradations the gate removed 37.5% of false alarms without losing recall, and the sign constraints "
-      "stopped it from learning a shortcut that had doubled false alarms on an unseen corruption. Those gains did not, "
-      "however, carry over to real rain and snow, which is a useful warning against judging such filters on synthetic "
-      "benchmarks alone. Once trained on real footage from other sites, the gate removed roughly a quarter to a third of "
-      "false alarms on intersections it had never seen, at the same recall, and it was the only method we tested that "
-      "never got worse on a new dataset. We also found that most real false alarms are real objects that were boxed or "
-      "labelled wrongly, which puts a ceiling on what any filter of this kind can achieve.")
+    P("This project built and measured a real-time detector of hallucinations for vision-language models running on "
+      "edge devices beside traffic cameras. Running two real edge VLMs on human-labelled footage from seven "
+      "intersections showed that the problem is large: "
+      f"{pct(S['checker']['all']['hallucination_share_before'], 0)} and "
+      f"{pct(L['checker']['all']['hallucination_share_before'], 0)} of the objects the models claim are not there, and "
+      "about half of their captions that mention objects invent at least one, more in low light and fog. It also "
+      "showed that the models cannot be trusted to judge themselves, because their confidence ranks invented objects "
+      "above real ones.")
+    P("VIGIL addresses this with an independent, grounded check. Every claimed object is compared with what a "
+      "real-time detector saw over the last five frames, and a small sign-constrained model turns that evidence into a "
+      "verdict with a reason. The check costs a few milliseconds, runs asynchronously beside the VLM, and separates "
+      f"real from invented claims far better than the VLM's own confidence (AUROC {S['checker']['auroc_checker']:.2f} "
+      f"and {L['checker']['auroc_checker']:.2f} against {S['checker']['auroc_vlm_p_yes']:.2f} and "
+      f"{L['checker']['auroc_vlm_p_yes']:.2f}). For the 500M model it lowers the probe hallucination rate from "
+      f"{pct(L['pope_after_check']['hallucination_rate_road_before'])} to "
+      f"{pct(L['pope_after_check']['hallucination_rate_road_after'])} while keeping 94% of true claims.")
     H2("9.2 Utility")
-    P("The wrapper can be added to an existing camera system without retraining or replacing its detector. It reduces "
-      "the number of alerts an operator has to look at, and because every suppression comes with a reason, its "
-      "decisions can be audited. The evaluation code and dataset loaders are also reusable: anyone building a "
-      "false-alarm filter could use them to check it on real footage before deploying it.")
+    bullets([
+        "**Traffic monitoring:** VLM descriptions and alerts can be shown with a verdict, so that operators act on "
+        "grounded statements and treat unconfirmed ones with care.",
+        "**Incident reports and video search:** claims that are not supported can be excluded from logs and search "
+        "indexes.",
+        "**Model selection:** the benchmark shows which edge VLM hallucinates less on a given site before deployment.",
+        "**Assistive description:** the same check applies to scene descriptions for visually impaired users.",
+    ])
     H2("9.3 Limitations")
-    P("The threshold has to be set again for each new site, and the best results need a few labelled frames from that "
-      "site. Our real-world evidence comes from two datasets and two YOLO detectors, and we have not yet measured the "
-      "system on an embedded board. The wrapper also cannot recover objects the detector missed, and it cannot correct a "
-      "box that has the wrong class or the wrong position.")
+    bullets([
+        "The checker cannot catch hallucinations of objects the detector also misses; in heavy rain it catches none.",
+        "At a 95% keep rate it removes only a fifth of the 500M model's false claims.",
+        "Only object presence is checked, not attributes, counts or relations.",
+        "Edge latencies were emulated rather than measured on the boards.",
+    ])
     H2("9.4 Future Work")
-    P("The most useful next step would be a third real dataset, and TSBOW, which contains CCTV footage in rain, snow, "
-      "haze and at night, is the obvious candidate. Testing a detector from a different family, such as RT-DETR, would "
-      "show whether the approach really is independent of the detector. We would also like to measure latency and power "
-      "on a Jetson or Raspberry Pi.")
-    P("On the method side, setting the threshold for a new site from only a handful of labelled frames would make "
-      "deployment much easier. Combining the gate with class merging and box refinement could address the false alarms "
-      "that filtering alone cannot fix. Finally, we plan to write the work up as an IEEE paper and submit it to AVSS, "
-      "ICIP or a CVPR/ICCV workshop.")
+    bullets([
+        "Add evidence that survives bad weather: thermal cameras, radar, or a stronger detector.",
+        "Add image-quality cues as an explicit “too dark to judge” verdict instead of a guess.",
+        "Run the pipeline on physical Raspberry Pi 5 and Jetson Orin Nano boards, and try int8 ONNX or llama.cpp "
+        "builds of the VLM.",
+        "Extend the claims to counts, colours and relations, and to more classes with an open-vocabulary detector.",
+        "Compare directly with Woodpecker and VCD on the same benchmark.",
+        "Label more real footage, especially fog and night scenes.",
+    ])
 
 
 def references():
@@ -1434,25 +1586,23 @@ def appendix_a():
     table([
         ["Term", "Meaning"],
         ["AAU RainSnow", "Traffic-surveillance dataset recorded in rain and snow at seven Danish intersections"],
-        ["Alert fatigue", "Operators ignoring alerts because too many are false"],
-        ["AUROC", "Area under the receiver-operating-characteristic curve; 0.5 is chance, 1.0 is perfect ranking"],
-        ["Bootstrap CI", "Confidence interval from resampling evaluation units with replacement"],
-        ["CCTV", "Closed-circuit television"],
-        ["ECE", "Expected calibration error"],
-        ["Equal-TP comparison", "False positives counted when a method keeps the same number of true positives as the baseline"],
-        ["False alarm / FP", "A kept detection that does not correspond to a labelled object of that class"],
-        ["IoU", "Intersection over union of two boxes"],
+        ["AUROC", "Area under the ROC curve; 0.5 is chance, 1.0 is perfect ranking"],
+        ["Bootstrap CI", "Confidence interval from resampling clips with replacement"],
+        ["CHAIR_i / CHAIR_s", "Share of caption object mentions / captions that are hallucinated"],
+        ["Claim", "An object the VLM says is present (caption mention or probe “yes”)"],
+        ["Edge device", "A small computer next to the camera (e.g. Raspberry Pi, Jetson)"],
+        ["Grounded", "A claim confirmed by the detector evidence"],
+        ["Hallucination", "A claim of an object that is not in the image"],
+        ["int8 / fp16 / fp32", "8-bit integer, 16-bit and 32-bit floating-point number formats"],
         ["L-BFGS-B", "Limited-memory quasi-Newton optimiser with bound constraints"],
-        ["MetaDetect", "Meta-classifier predicting whether a detection is correct from box-level metrics"],
-        ["MOT17", "Multiple Object Tracking benchmark 2017 (pedestrian sequences)"],
+        ["LOIO", "Leave-one-intersection-out evaluation"],
         ["MPS", "Apple Metal Performance Shaders (GPU backend for PyTorch)"],
-        ["Post-hoc", "Applied after the detector, without modifying it"],
-        ["Recall", "Share of labelled objects that are detected and kept"],
-        ["ROI", "Region of interest"],
+        ["POPE", "Polling-based object probing evaluation (yes/no questions about objects)"],
+        ["Probe", "A yes/no question to the VLM about one object"],
         ["SSE", "Server-sent events (one-way streaming over HTTP)"],
-        ["UAEV", "Uncertainty-Aware Edge Vision, the proposed wrapper"],
-        ["VIRAT", "Video and Image Retrieval and Analysis Tool dataset (surveillance video)"],
-        ["YOLO", "You Only Look Once, a family of single-stage object detectors"],
+        ["Unconfirmed", "A claim kept by the checker but without detector support"],
+        ["VLM / LVLM", "(Large) vision-language model"],
+        ["YOLO11n", "Nano variant of the YOLO11 real-time object detector"],
     ], [1.6, 4.7], "Definitions and acronyms")
 
 
@@ -1462,54 +1612,47 @@ def appendix_b():
     code_lines([
         "git clone <repository> && cd vigil-ai",
         "python -m venv .venv && source .venv/bin/activate",
-        "pip install -r requirements.txt",
-        "mkdir -p weights && cd weights",
-        "python -c \"from ultralytics import YOLO; YOLO('yolo11n.pt')\"",
-        "cd ..",
+        "pip install -r requirements.txt transformers scipy",
         "cd ui && npm install && npm run build && cd ..",
+        "# place AAU RainSnow in data/aau_rainsnow/",
+        "# SmolVLM weights download from Hugging Face on first use",
     ])
     H2("B.2 Running the Application")
-    code_lines(["python -m uaev.api            # open http://localhost:8000"])
+    code_lines(["python -m uaev.api --port 8000      # open http://localhost:8000"])
     bullets([
-        "**Live demo:** choose a clip (VIRAT, AAU RainSnow or an uploaded file), a degradation and severity, and a trust "
-        "gate (Auto, synthetic-trained or real-weather), then press Start. The left panel shows stock-YOLO alerts and the "
-        "right panel the wrapper's kept (green) and suppressed (red) detections.",
-        "**Upload:** use “Upload your own clip” (mp4, avi, mov, mkv).",
-        "**Results:** all tables and charts, including the real-footage and publication studies.",
-        "**How it works:** pipeline, evaluation protocol, findings and reproduction commands.",
+        "Open the **VLM checker** tab, choose a clip, SmolVLM 256M or 500M and an optional degradation, and press "
+        "Start. The first answer takes a few seconds while the model loads.",
+        "Green claims are grounded by the detector, amber claims are unconfirmed, red claims are hallucinations with "
+        "a reason.",
     ])
     H2("B.3 Reproducing the Experiments")
     code_lines([
-        "# synthetic study (VIRAT)",
-        "python -m uaev.extract --videos data/VIRAT_*.mp4 --out results/uaev",
-        "python -m uaev.evaluate --data results/uaev",
-        "# real footage (AAU RainSnow, MOT17), per detector",
-        "python -m uaev.real_eval coco --images data/aau_rainsnow \\",
-        "    --ann data/aau_rainsnow/aauRainSnow-rgb.json --video-context \\",
-        "    --width 0 --weights weights/yolo11n.pt --tag dataset=aau \\",
-        "    --out results/paper --name aau_yolo11n",
-        "python -m uaev.real_eval mot --root data/MOT17Det/train --stride 0 \\",
-        "    --width 0 --max-frames 400 --weights weights/yolo11n.pt \\",
-        "    --tag dataset=mot17 --out results/paper --name mot17_yolo11n",
-        "python -m uaev.paper_study --runs results/paper",
+        "# VLM captions and probes on AAU frames under 7 conditions (resumable)",
+        "python -m uaev.lvlm.bench run --models smolvlm-256m smolvlm-500m --per-clip 5",
+        "# detector evidence over the 5-frame window",
+        "python -m uaev.lvlm.bench window",
+        "# metrics, leave-one-intersection-out checker, deployable weights",
+        "python -m uaev.lvlm.bench report",
+        "# edge-board profiles",
+        "python -m uaev.lvlm.edge --out docs/uaev_results/lvlm",
         "# tests",
-        "python -m pytest -q tests/test_uaev.py tests/test_uaev_datasets.py",
+        "python -m pytest -q tests/test_lvlm.py",
     ])
-    H2("B.4 Using the Wrapper in Code")
+    H2("B.4 Using the Checker in Code")
     code_lines([
-        "from uaev.gate import LearnedGate",
-        "from uaev.wrapper import UncertaintyAwareDetector",
-        "gate = LearnedGate.load('uaev/assets/gate_real.json')",
-        "det = UncertaintyAwareDetector(gate)",
-        "result = det.process(frame_bgr)   # once per frame, in order, ~10 fps",
-        "for g in result.detections:",
-        "    print(g.det.name, g.trust, 'ALERT' if g.kept else g.reasons)",
+        "from uaev.lvlm.checker import ClaimVerifier, HallucinationChecker",
+        "from uaev.lvlm.claims import asserted_objects",
+        "v = ClaimVerifier.load('uaev/assets/claim_verifier_smolvlm-500m.json')",
+        "checker = HallucinationChecker(v)",
+        "claims = {**probe_probs, **{o: 1.0 for o in asserted_objects(caption)}}",
+        "for verdict in checker.check(frame, detections, claims):",
+        "    print(verdict.obj, verdict.p_real, verdict.hallucination, verdict.reason)",
     ])
     H2("B.5 Troubleshooting")
     bullets([
-        "**“gate weights not found”:** run the evaluation or keep the files in uaev/assets.",
-        "**Backend not reachable in the UI:** start python -m uaev.api first.",
-        "**First frame is slow:** the detector compiles GPU kernels on first use; the server warms it up at start.",
+        "**“LVLM checker disabled” at start-up:** install transformers and scipy.",
+        "**Slow first answer:** the VLM is loaded on first use.",
+        "**Out of memory:** use SmolVLM-256M or close other applications.",
     ])
 
 
@@ -1532,17 +1675,18 @@ def code_lines(lines):
 
 def build(out):
     setup_styles()
-    title_page()
-    certificate()
+    insert_front_pages()
+    protect_template()
+    fill_front_pages()
     declaration()
     acknowledgement()
     abstract()
-    toc_page("TABLE OF CONTENTS", 'TOC \\o "1-2" \\h \\z \\u', "Right-click and choose Update Field to build the table of contents.")
-    toc_page("LIST OF FIGURES", 'TOC \\h \\z \\t "Figure Caption,1"', "Right-click and choose Update Field.")
-    P("LIST OF TABLES", align=WD_ALIGN_PARAGRAPH.CENTER, bold=True, size=16, space_after=12)
-    add_field(doc.add_paragraph().add_run(), 'TOC \\h \\z \\t "Table Caption,1"', "Right-click and choose Update Field.")
+    m_toc = toc_page("TABLE OF CONTENTS")
+    m_fig = toc_page("LIST OF FIGURES")
+    m_tab = toc_page("LIST OF TABLES", brk=False)
     for f in (ch1, ch2, ch3, ch4, ch5, ch6, ch7, ch8, ch9, references, appendix_a, appendix_b):
         f()
+    fill_contents(m_toc, m_fig, m_tab)
     doc.core_properties.title = TITLE
     doc.core_properties.author = ", ".join(n for n, _ in TEAM)
     doc.save(out)

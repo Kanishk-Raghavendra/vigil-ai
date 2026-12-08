@@ -223,3 +223,13 @@ weights/
 # UI build output and deps
 ui/dist/
 ui/node_modules/
+
+# Personal photos stay out of the public repo (team and guide); the files that embed them are built locally
+docs/poster/photos/
+docs/poster/VIGIL_Poster.pdf
+docs/poster/VIGIL_Poster.pptx
+docs/esa/assets/poster.png
+docs/esa/ESA*.pptx
+docs/esa/ESA*.pdf
+# stray model download, not used by the project
+yolo11n-pose.pt

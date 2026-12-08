@@ -371,6 +371,18 @@ def gate_info(gate: str = "synthetic"):
             "weights": sorted(rows, key=lambda r: r["weight"])}
 
 
+# ------------------------------------------------------------------ edge VLM hallucination checker
+
+try:
+    from .lvlm import live as _lvlm_live
+
+    _lvlm_live.register(app, _safe_video, _resize, _jpeg_data_url, _norm_box,
+                        lambda: _LockedDetector(_detector()), PROC_WIDTH, PREVIEW_WIDTH, CORRUPTIONS,
+                        apply_corruption, stable_seed)
+except ImportError as _e:  # transformers missing: the detector demo still works
+    print(f"[api] LVLM checker disabled: {_e}")
+
+
 # ------------------------------------------------------------------ UI (built)
 
 if UI_DIST.exists():
